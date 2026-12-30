@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧑‍🚀</text></svg>" />
+    <title>Zero-Gravity Exploration Prototype</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="crosshair" aria-hidden="true"></div>
+    <div id="prograde" class="velocity-marker" aria-hidden="true" title="Velocity direction">
+      <span></span>
+    </div>
+    <div id="retrograde" class="velocity-marker retrograde" aria-hidden="true" title="Opposite velocity">
+      <span></span>
+    </div>
+
+    <section id="hud-speed" aria-label="Velocity readout">
+      <div class="speed-row">
+        <span id="speed-value">0.0</span>
+        <span class="speed-unit">m/s</span>
+      </div>
+      <div id="speed-bar-track"><div id="speed-bar"></div></div>
+      <div id="velocity-readout" class="mono"></div>
+    </section>
+
+    <section id="hud-controls" aria-label="Controls reference"></section>
+
+    <aside id="debug-panel" aria-label="Debug and tuning panel"></aside>
+
+    <div id="overlay">
+      <div id="overlay-card">
+        <h1>Zero-Gravity Exploration</h1>
+        <p class="tagline">
+          There is no up. Drift, rotate, thrust, and brake through a chamber
+          with a tunnel on every face — each direction has its own colour
+          and symbol.
+        </p>
+        <p id="overlay-prompt">Click to fly</p>
+        <div id="overlay-controls"></div>
+        <p class="overlay-note">
+          Releasing the thrust keys does not stop you. Hold Shift to brake.
+          Press <kbd>`</kbd> for the tuning panel.
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

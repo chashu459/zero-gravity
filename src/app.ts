@@ -1,0 +1,153 @@
+/**
+ * Application orchestration: wires input → simulation → camera/HUD.
+ *
+ * The simulation runs on a fixed timestep (120 Hz) with an accumulator,
+ * decoupled from the render rate. Mouse look is applied once per rendered
+ * frame (it is a direct orientation control, not a physics force), while
+ * roll/thrust/braking/collision all happen inside the fixed step.
+ *
+ * When the pointer is not locked the simulation is paused (Esc = pause),
+ * but rendering continues so the debug panel can be used against a live
+ * scene.
+ */
+
+import * as THREE from 'three';
+import { createFirstPersonCamera, syncCameraToPlayer } from './camera/firstPersonCamera';
+import {
+  clearSavedMovementConfig,
+  DEFAULT_MOVEMENT_CONFIG,
+  FIXED_TIMESTEP,
+  loadMovementConfig,
+  saveMovementConfig,
+  type MovementConfig,
+} from './config/movementConfig';
+import { InputManager } from './input/inputManager';
+import { stepMovement } from './physics/movement';
+import {
+  applyMouseLook,
+  createPlayerState,
+  resetPlayerState,
+  type PlayerState,
+} from './player/playerState';
+import { DebugPanel } from './ui/debugPanel';
+import { Hud } from './ui/hud';
+import { buildScene } from './world/testEnvironment';
+
+export class App {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly colliders: ReturnType<typeof buildScene>['colliders'];
+  private readonly config: MovementConfig;
+  private readonly player: PlayerState;
+  private readonly input: InputManager;
+  private readonly hud: Hud;
+  private readonly debugPanel: DebugPanel;
+
+  private accumulator = 0;
+  private lastFrameTime = performance.now();
+  private lastReadoutTime = 0;
+
+  constructor(container: HTMLElement) {
+    this.config = loadMovementConfig();
+    this.player = createPlayerState();
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    container.appendChild(this.renderer.domElement);
+
+    const built = buildScene();
+    this.scene = built.scene;
+    this.colliders = built.colliders;
+    this.camera = createFirstPersonCamera(this.config.fieldOfView);
+
+    this.hud = new Hud();
+    const debugContainer = document.querySelector<HTMLElement>('#debug-panel');
+    if (!debugContainer) throw new Error('Debug panel container missing');
+    this.debugPanel = new DebugPanel(debugContainer, this.config, {
+      onConfigChange: () => saveMovementConfig(this.config),
+      onResetPlayer: () => resetPlayerState(this.player),
+      onResetDefaults: () => {
+        Object.assign(this.config, DEFAULT_MOVEMENT_CONFIG);
+        clearSavedMovementConfig();
+        this.debugPanel.refresh();
+      },
+    });
+
+    this.input = new InputManager(this.renderer.domElement, undefined, {
+      onToggleDebug: () => this.debugPanel.toggle(),
+      onResetPlayer: () => resetPlayerState(this.player),
+      onPointerLockChange: (locked) => this.hud.setPointerLocked(locked),
+    });
+
+    // Click anywhere except the debug panel to (re)enter pointer lock.
+    document.querySelector('#overlay')?.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('#debug-panel')) return;
+      this.input.requestPointerLock();
+    });
+    this.renderer.domElement.addEventListener('click', () => {
+      if (!this.input.isPointerLocked) this.input.requestPointerLock();
+    });
+
+    window.addEventListener('resize', this.handleResize);
+    this.handleResize();
+
+    if (import.meta.env.DEV) {
+      // Dev-only handle for automated smoke tests / console experimentation.
+      (window as unknown as { __zeroG?: unknown }).__zeroG = {
+        player: this.player,
+        config: this.config,
+        renderer: this.renderer,
+        scene: this.scene,
+        reset: () => resetPlayerState(this.player),
+      };
+    }
+
+    requestAnimationFrame(this.frame);
+  }
+
+  private readonly handleResize = (): void => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    this.renderer.setSize(width, height);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  };
+
+  private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+
+    // Clamp long frames (tab switch etc.) so the accumulator cannot spiral.
+    const frameDt = Math.min((now - this.lastFrameTime) / 1000, 0.1);
+    this.lastFrameTime = now;
+
+    if (this.input.isPointerLocked) {
+      const mouse = this.input.consumeMouseDelta();
+      applyMouseLook(this.player, mouse.x, mouse.y, this.config.mouseSensitivity);
+
+      this.accumulator += frameDt;
+      const intent = this.input.intent();
+      let steps = 0;
+      while (this.accumulator >= FIXED_TIMESTEP && steps < 24) {
+        stepMovement(this.player, intent, this.config, this.colliders, FIXED_TIMESTEP);
+        this.accumulator -= FIXED_TIMESTEP;
+        steps++;
+      }
+      if (steps >= 24) this.accumulator = 0; // drop backlog rather than spiral
+    } else {
+      this.input.consumeMouseDelta(); // discard; paused
+      this.accumulator = 0;
+    }
+
+    syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView);
+    this.renderer.render(this.scene, this.camera);
+    this.hud.update(this.player, this.config, this.camera.aspect);
+
+    if (now - this.lastReadoutTime > 100) {
+      this.lastReadoutTime = now;
+      this.debugPanel.updateReadouts(this.player);
+    }
+  };
+}

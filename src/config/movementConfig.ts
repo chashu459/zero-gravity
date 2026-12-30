@@ -1,0 +1,92 @@
+/**
+ * Central movement tuning. Every value here can be changed at runtime from
+ * the debug panel (press ` to show/hide it); edits are persisted to
+ * localStorage so a tuning session survives reloads. The defaults below are
+ * the starting point for a fresh browser / after "Reset defaults".
+ *
+ * Units: metres, seconds, radians. The world is built at roughly human
+ * scale (the central chamber is a 22 m cube).
+ */
+
+export interface MovementConfig {
+  /** Thrust acceleration in m/s², applied along the thrust direction. */
+  acceleration: number;
+  /** Speed cap in m/s. Ignored when `maxSpeedUncapped` is true. */
+  maxSpeed: number;
+  /** When true, thrust can accelerate the player without a speed limit. */
+  maxSpeedUncapped: boolean;
+  /**
+   * Braking deceleration in m/s². Braking removes speed along the current
+   * velocity vector (independent of where the player is looking) and never
+   * reverses it. Tuned independently from thrust acceleration.
+   */
+  brakeStrength: number;
+  /** Mouse look sensitivity in radians per pixel of mouse movement. */
+  mouseSensitivity: number;
+  /** Roll speed in radians per second while Q/E is held. */
+  rollSpeed: number;
+  /** Camera field of view in degrees (vertical). */
+  fieldOfView: number;
+  /** Player collision sphere radius in metres. */
+  playerRadius: number;
+}
+
+export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
+  acceleration: 9,
+  maxSpeed: 14,
+  maxSpeedUncapped: false,
+  brakeStrength: 16,
+  mouseSensitivity: 0.0021,
+  rollSpeed: 1.7,
+  fieldOfView: 75,
+  playerRadius: 0.35,
+};
+
+/** Fixed simulation timestep. Rendering is decoupled from this. */
+export const FIXED_TIMESTEP = 1 / 120;
+
+const STORAGE_KEY = 'zero-gravity-prototype:movement-config:v1';
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/** Loads persisted tuning, falling back to defaults for anything missing. */
+export function loadMovementConfig(): MovementConfig {
+  const config = { ...DEFAULT_MOVEMENT_CONFIG };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return config;
+    const parsed = JSON.parse(raw) as Partial<Record<keyof MovementConfig, unknown>>;
+    if (isFiniteNumber(parsed.acceleration)) config.acceleration = parsed.acceleration;
+    if (isFiniteNumber(parsed.maxSpeed)) config.maxSpeed = parsed.maxSpeed;
+    if (typeof parsed.maxSpeedUncapped === 'boolean') {
+      config.maxSpeedUncapped = parsed.maxSpeedUncapped;
+    }
+    if (isFiniteNumber(parsed.brakeStrength)) config.brakeStrength = parsed.brakeStrength;
+    if (isFiniteNumber(parsed.mouseSensitivity)) {
+      config.mouseSensitivity = parsed.mouseSensitivity;
+    }
+    if (isFiniteNumber(parsed.rollSpeed)) config.rollSpeed = parsed.rollSpeed;
+    if (isFiniteNumber(parsed.fieldOfView)) config.fieldOfView = parsed.fieldOfView;
+    if (isFiniteNumber(parsed.playerRadius)) config.playerRadius = parsed.playerRadius;
+  } catch {
+    // Corrupt/unavailable storage: defaults are fine.
+  }
+  return config;
+}
+
+export function saveMovementConfig(config: MovementConfig): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // Storage unavailable (private mode etc.) — tuning just won't persist.
+  }
+}
+
+export function clearSavedMovementConfig(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore.
+  }
+}

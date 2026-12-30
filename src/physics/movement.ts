@@ -1,0 +1,124 @@
+/**
+ * Zero-gravity movement integration.
+ *
+ * Rules of this world, in order of importance:
+ *  1. Velocity persists. Nothing decays it except thrust, braking, and
+ *     bumping into geometry. There is no drag and no gravity.
+ *  2. Orientation and velocity are independent. Rotating (mouse or roll)
+ *     never changes velocity; thrust is the only coupling, and it uses the
+ *     orientation at the moment of the step.
+ *  3. Thrust is acceleration, not a velocity set. Releasing the keys
+ *     leaves the player drifting at whatever velocity they built up.
+ *  4. Braking acts on the velocity vector itself, whatever direction the
+ *     player is facing, and can bring speed to exactly zero but never
+ *     past it.
+ *
+ * This module has no Three.js or DOM dependency and is unit-tested directly.
+ */
+
+import type { MovementConfig } from '../config/movementConfig';
+import { add, length, normalize, scale, vec3, type Vec3 } from '../core/vec3';
+import { applyLocalRotation, playerBasis, type PlayerState } from '../player/playerState';
+import { resolveCollisions, type Collider } from './colliders';
+
+/**
+ * What the player is asking for this step, in player-local terms.
+ * Each thrust axis is -1, 0, or 1 (opposing keys cancel).
+ */
+export interface MovementIntent {
+  /** +1 = thrust along looking direction, -1 = backward. */
+  forward: number;
+  /** +1 = thrust to the player's right, -1 = left. */
+  right: number;
+  /** +1 = thrust toward the top of the player's head, -1 = toward the feet. */
+  head: number;
+  /** +1 = roll left (Q), -1 = roll right (E), 0 = no roll. */
+  roll: number;
+  /** True while the brake control is held. */
+  braking: boolean;
+}
+
+export const NEUTRAL_INTENT: MovementIntent = {
+  forward: 0,
+  right: 0,
+  head: 0,
+  roll: 0,
+  braking: false,
+};
+
+/**
+ * Advances the player by one fixed timestep.
+ *
+ * Order within the step: roll → thrust acceleration → braking → speed cap
+ * → position integration → collision resolution. Braking is applied after
+ * thrust so that holding brake reliably wins over a thrust key held at the
+ * same time (given brake strength > acceleration, as in the defaults).
+ */
+export function stepMovement(
+  state: PlayerState,
+  intent: MovementIntent,
+  config: MovementConfig,
+  colliders: readonly Collider[],
+  dt: number,
+): void {
+  // 1. Roll about the local backward axis (+Z). Positive roll (Q) tilts the
+  //    head axis toward the player's left. Velocity is untouched.
+  if (intent.roll !== 0) {
+    applyLocalRotation(state, vec3(0, 0, 1), intent.roll * config.rollSpeed * dt);
+  }
+
+  // 2. Thrust, relative to the current orientation. The combined intent is
+  //    normalised when diagonal so thrusting diagonally is not faster than
+  //    thrusting along a single axis.
+  const basis = playerBasis(state);
+  const thrustLocal = vec3(intent.right, intent.head, -intent.forward);
+  const thrustMagnitude = length(thrustLocal);
+  if (thrustMagnitude > 0) {
+    const localDir =
+      thrustMagnitude > 1 ? scale(thrustLocal, 1 / thrustMagnitude) : thrustLocal;
+    const worldDir = add(
+      add(scale(basis.right, localDir.x), scale(basis.head, localDir.y)),
+      // local -Z is forward; localDir.z already encodes that sign.
+      scale(basis.forward, -localDir.z),
+    );
+    state.velocity = add(state.velocity, scale(worldDir, config.acceleration * dt));
+  }
+
+  // 3. Braking: remove speed along the velocity vector itself.
+  if (intent.braking) {
+    const speed = length(state.velocity);
+    if (speed > 0) {
+      const reduction = config.brakeStrength * dt;
+      state.velocity =
+        reduction >= speed
+          ? vec3()
+          : scale(state.velocity, (speed - reduction) / speed);
+    }
+  }
+
+  // 4. Optional speed cap (direction preserved).
+  if (!config.maxSpeedUncapped) {
+    const speed = length(state.velocity);
+    if (speed > config.maxSpeed && speed > 0) {
+      state.velocity = scale(state.velocity, config.maxSpeed / speed);
+    }
+  }
+
+  // 5. Integrate position, then resolve collisions (slide, no bounce).
+  state.position = add(state.position, scale(state.velocity, dt));
+  const resolved = resolveCollisions(
+    state.position,
+    state.velocity,
+    config.playerRadius,
+    colliders,
+  );
+  state.position = resolved.position;
+  state.velocity = resolved.velocity;
+}
+
+/** Convenience for HUD/tests: current speed in m/s. */
+export const playerSpeed = (state: PlayerState): number => length(state.velocity);
+
+/** Unit velocity direction, or the zero vector when stationary. */
+export const velocityDirection = (state: PlayerState): Vec3 =>
+  normalize(state.velocity);

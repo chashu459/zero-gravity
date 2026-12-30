@@ -1,0 +1,377 @@
+/**
+ * The movement test environment.
+ *
+ * Layout intent: a cubical central chamber with one tunnel on EACH of its
+ * six faces — every direction is equally a way out, and no face is a floor
+ * or ceiling. Openings are offset from face centres in a rotationally
+ * symmetric pattern, so arriving somewhere never tells you which way is
+ * "up" (there isn't one). Tunnels lead to smaller chambers, some of which
+ * branch again. Obstacles float freely: beams run along all three axes,
+ * spheres and frame gates sit at varied positions and orientations.
+ *
+ * Directions are identified by colour + symbol (see materials.ts):
+ *   +X amber ▲   −X cyan ●   +Y violet ◆   −Y green ■   +Z rose ✚   −Z blue ⬢
+ * A sign beside each opening names the direction you travel through it.
+ */
+
+import * as THREE from 'three';
+import { vec3 } from '../core/vec3';
+import type { Collider } from '../physics/colliders';
+import { WorldBuilder } from './components';
+import { DIRECTIONS, DARK_STRUCTURE_COLOR, STRUCTURE_COLOR } from './materials';
+
+export interface TestEnvironment {
+  group: THREE.Group;
+  colliders: readonly Collider[];
+}
+
+/** Deterministic RNG so the environment is identical every run. */
+function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+}
+
+export function buildTestEnvironment(): TestEnvironment {
+  const b = new WorldBuilder();
+  const rand = seededRandom(20261230);
+
+  // ------------------------------------------------------------------
+  // Central chamber: a 22 m cube. Equal in all axes on purpose.
+  // ------------------------------------------------------------------
+  b.room({
+    center: vec3(0, 0, 0),
+    size: vec3(22, 22, 22),
+    openings: [
+      { face: 'px', u: -4, v: 3, width: 4, height: 4, signRotation: 0 },
+      { face: 'nx', u: 4, v: -3, width: 4, height: 4, signRotation: Math.PI },
+      { face: 'py', u: -4, v: 3, width: 4, height: 4, signRotation: Math.PI / 2 },
+      { face: 'ny', u: 4, v: -3, width: 4, height: 4, signRotation: -Math.PI / 2 },
+      { face: 'pz', u: 3, v: -4, width: 4, height: 4, signRotation: Math.PI / 2 },
+      // Narrower opening: tests precision threading.
+      { face: 'nz', u: -3, v: 4, width: 3, height: 3, signRotation: -Math.PI / 2 },
+    ],
+  });
+
+  // Central obstacles: beams along each axis, spheres, gates, a big block.
+  b.box(vec3(0, 7, 0), vec3(16, 0.8, 0.8), STRUCTURE_COLOR); // beam along X
+  b.box(vec3(7, 0, -7), vec3(0.8, 16, 0.8), STRUCTURE_COLOR); // beam along Y
+  b.box(vec3(-7, -7, 0), vec3(0.8, 0.8, 16), STRUCTURE_COLOR); // beam along Z
+  b.box(vec3(6, -6, -6), vec3(4, 4, 4), DARK_STRUCTURE_COLOR);
+  b.sphere(vec3(-6, 5, -5), 2.2, STRUCTURE_COLOR, DIRECTIONS.nz.accent);
+  b.sphere(vec3(-2, -6, 6), 1.5, STRUCTURE_COLOR, DIRECTIONS.pz.accent);
+  b.frameGate(vec3(0, -2, -7), 2, 6, DIRECTIONS.nz.accent);
+  b.frameGate(vec3(-7, 2, 2), 0, 5, DIRECTIONS.nx.accent);
+  b.frameGate(vec3(2, 7, -2), 1, 5, DIRECTIONS.py.accent);
+
+  // Small floating cubes as drift references (kept clear of spawn).
+  for (let i = 0; i < 14; i++) {
+    const pos = vec3((rand() - 0.5) * 18, (rand() - 0.5) * 18, (rand() - 0.5) * 18);
+    if (Math.hypot(pos.x, pos.y, pos.z) < 4.5) continue;
+    const s = 0.5 + rand() * 0.7;
+    b.box(pos, vec3(s, s, s), DARK_STRUCTURE_COLOR);
+  }
+
+  // ------------------------------------------------------------------
+  // +X (amber ▲): tunnel to a chamber, then a branch along +Y.
+  // ------------------------------------------------------------------
+  b.tunnel({
+    axis: 0,
+    center: vec3(18, 3, -4),
+    length: 14,
+    width: 4,
+    height: 4,
+    identity: DIRECTIONS.px,
+  });
+  b.room({
+    center: vec3(30, 3, -4),
+    size: vec3(10, 10, 10),
+    openings: [
+      { face: 'nx', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.sphere(vec3(32, 0, -6), 1.6, STRUCTURE_COLOR, DIRECTIONS.px.accent);
+  b.box(vec3(28, 6, -1), vec3(3, 0.7, 0.7), STRUCTURE_COLOR);
+  b.tunnel({
+    axis: 1,
+    center: vec3(30, 12, -4),
+    length: 8,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.py,
+  });
+  b.room({
+    center: vec3(30, 20, -4),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.frameGate(vec3(30, 20, -4), 1, 4.5, DIRECTIONS.py.accent);
+  b.sphere(vec3(27.5, 22, -6.5), 1.1, STRUCTURE_COLOR, DIRECTIONS.py.accent);
+
+  // ------------------------------------------------------------------
+  // −X (cyan ●): tunnel to a junction chamber with three branches.
+  // ------------------------------------------------------------------
+  b.tunnel({
+    axis: 0,
+    center: vec3(-17, -3, 4),
+    length: 12,
+    width: 4,
+    height: 4,
+    identity: DIRECTIONS.nx,
+  });
+  b.room({
+    center: vec3(-27.5, -3, 4),
+    size: vec3(9, 9, 9),
+    openings: [
+      { face: 'px', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'nz', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.box(vec3(-27.5, -3, 4), vec3(1.2, 1.2, 1.2), DARK_STRUCTURE_COLOR);
+  // Branch continuing −X.
+  b.tunnel({
+    axis: 0,
+    center: vec3(-36, -3, 4),
+    length: 8,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.nx,
+  });
+  b.room({
+    center: vec3(-44.5, -3, 4),
+    size: vec3(9, 9, 9),
+    openings: [{ face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.sphere(vec3(-44.5, -3, 4), 2.4, STRUCTURE_COLOR, DIRECTIONS.nx.accent);
+  // Branch along −Z.
+  b.tunnel({
+    axis: 2,
+    center: vec3(-27.5, -3, -5.5),
+    length: 10,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.nz,
+  });
+  b.room({
+    center: vec3(-27.5, -3, -14.5),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'pz', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.box(vec3(-27.5, -5.5, -14.5), vec3(0.7, 5, 0.7), STRUCTURE_COLOR);
+  b.box(vec3(-25, -1, -16), vec3(2, 2, 2), DARK_STRUCTURE_COLOR);
+  // Branch along +Y.
+  b.tunnel({
+    axis: 1,
+    center: vec3(-27.5, 5.5, 4),
+    length: 8,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.py,
+  });
+  b.room({
+    center: vec3(-27.5, 13, 4),
+    size: vec3(7, 7, 7),
+    openings: [{ face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.frameGate(vec3(-27.5, 13, 4), 0, 4, DIRECTIONS.py.accent);
+
+  // ------------------------------------------------------------------
+  // +Y (violet ◆): tunnel to a chamber, then a branch along +Z.
+  // ------------------------------------------------------------------
+  b.tunnel({
+    axis: 1,
+    center: vec3(-4, 18, 3),
+    length: 14,
+    width: 4,
+    height: 4,
+    identity: DIRECTIONS.py,
+  });
+  b.room({
+    center: vec3(-4, 30, 3),
+    size: vec3(10, 10, 10),
+    openings: [
+      { face: 'ny', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'pz', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.frameGate(vec3(-4, 30, 3), 1, 6, DIRECTIONS.py.accent);
+  b.sphere(vec3(-7, 33, 0), 1.3, STRUCTURE_COLOR, DIRECTIONS.py.accent);
+  b.sphere(vec3(-1, 27, 6), 1.0, STRUCTURE_COLOR, DIRECTIONS.py.accent);
+  b.tunnel({
+    axis: 2,
+    center: vec3(-4, 30, 12),
+    length: 8,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.pz,
+  });
+  b.room({
+    center: vec3(-4, 30, 20),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'nz', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.box(vec3(-4, 30, 20), vec3(5, 0.7, 0.7), STRUCTURE_COLOR);
+
+  // ------------------------------------------------------------------
+  // −Y (green ■): tunnel to a chamber with a branch along −X.
+  // ------------------------------------------------------------------
+  b.tunnel({
+    axis: 1,
+    center: vec3(4, -17, -3),
+    length: 12,
+    width: 4,
+    height: 4,
+    identity: DIRECTIONS.ny,
+  });
+  b.room({
+    center: vec3(4, -27.5, -3),
+    size: vec3(9, 9, 9),
+    openings: [
+      { face: 'py', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.sphere(vec3(6.5, -25, -5), 1.8, STRUCTURE_COLOR, DIRECTIONS.ny.accent);
+  b.box(vec3(1.5, -30, -1), vec3(2.5, 2.5, 2.5), DARK_STRUCTURE_COLOR);
+  b.tunnel({
+    axis: 0,
+    center: vec3(-4.5, -27.5, -3),
+    length: 8,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.nx,
+  });
+  b.room({
+    center: vec3(-12, -27.5, -3),
+    size: vec3(7, 7, 7),
+    openings: [{ face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.frameGate(vec3(-12, -27.5, -3), 2, 4, DIRECTIONS.ny.accent);
+
+  // ------------------------------------------------------------------
+  // +Z (rose ✚): long tunnel to a larger chamber, branch along +X.
+  // ------------------------------------------------------------------
+  b.tunnel({
+    axis: 2,
+    center: vec3(3, -4, 19),
+    length: 16,
+    width: 4,
+    height: 4,
+    identity: DIRECTIONS.pz,
+  });
+  b.room({
+    center: vec3(3, -4, 32.5),
+    size: vec3(11, 11, 11),
+    openings: [
+      { face: 'nz', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.box(vec3(0, -4, 32.5), vec3(0.8, 9, 0.8), STRUCTURE_COLOR);
+  b.box(vec3(6, -1, 35), vec3(7, 0.8, 0.8), STRUCTURE_COLOR);
+  b.sphere(vec3(6, -7, 29.5), 1.4, STRUCTURE_COLOR, DIRECTIONS.pz.accent);
+  b.tunnel({
+    axis: 0,
+    center: vec3(12.5, -4, 32.5),
+    length: 8,
+    width: 3.5,
+    height: 3.5,
+    identity: DIRECTIONS.px,
+  });
+  b.room({
+    center: vec3(20.5, -4, 32.5),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.sphere(vec3(20.5, -4, 32.5), 1.9, STRUCTURE_COLOR, DIRECTIONS.px.accent);
+
+  // ------------------------------------------------------------------
+  // −Z (blue ⬢): narrow, long tunnel — the precision test.
+  // ------------------------------------------------------------------
+  b.tunnel({
+    axis: 2,
+    center: vec3(-3, 4, -20),
+    length: 18,
+    width: 3,
+    height: 3,
+    identity: DIRECTIONS.nz,
+    ringEvery: 3,
+  });
+  b.room({
+    center: vec3(-3, 4, -33),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'pz', u: 0, v: 0, width: 3, height: 3 }],
+  });
+  b.frameGate(vec3(-3, 4, -33), 2, 4.5, DIRECTIONS.nz.accent);
+  b.box(vec3(-5.5, 6.5, -35), vec3(1.8, 1.8, 1.8), DARK_STRUCTURE_COLOR);
+
+  b.finalize(); // merge static geometry by material (draw-call reduction)
+  return { group: b.group, colliders: b.colliders };
+}
+
+/**
+ * Scene assembly: environment + symmetric lighting + dust motes.
+ *
+ * Lighting is deliberately directionless: ambient fill plus point lights at
+ * chamber centres. No directional/"sky" light — light does not come from
+ * "above" here, because there is no above.
+ */
+export function buildScene(): { scene: THREE.Scene; colliders: readonly Collider[] } {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070c);
+  scene.fog = new THREE.Fog(0x05070c, 45, 110);
+
+  const environment = buildTestEnvironment();
+  scene.add(environment.group);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+
+  // Kept few on purpose: in a forward renderer every point light is
+  // evaluated for every fragment. Ambient fill + unlit accent trim carry
+  // the smaller chambers and tunnels; these give the big spaces depth.
+  const lightPositions: readonly [number, number, number][] = [
+    [0, 0, 0], // central chamber
+    [30, 3, -4], // +X chamber
+    [-27.5, -3, 4], // -X junction
+    [-4, 30, 3], // +Y chamber
+    [4, -27.5, -3], // -Y chamber
+    [3, -4, 32.5], // +Z chamber
+    [-3, 4, -33], // -Z end chamber
+  ];
+  for (const [x, y, z] of lightPositions) {
+    const light = new THREE.PointLight(0xfff2e0, 380, 42, 2);
+    light.position.set(x, y, z);
+    scene.add(light);
+  }
+
+  // Dust motes: tiny static points that make drift/rotation perceptible
+  // even in open space. Concentrated in and around the central chamber.
+  const rand = seededRandom(987654);
+  const dustCount = 900;
+  const positions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i++) {
+    positions[i * 3] = (rand() - 0.5) * 24;
+    positions[i * 3 + 1] = (rand() - 0.5) * 24;
+    positions[i * 3 + 2] = (rand() - 0.5) * 24;
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const dust = new THREE.Points(
+    dustGeometry,
+    new THREE.PointsMaterial({
+      color: 0xbfd4e6,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.55,
+      sizeAttenuation: true,
+    }),
+  );
+  scene.add(dust);
+
+  return { scene, colliders: environment.colliders };
+}
