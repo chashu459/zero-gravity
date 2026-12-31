@@ -109,7 +109,7 @@ export class SalvageObjects {
   update(dt: number): void {
     const blend = 1 - Math.exp(-8 * dt);
     for (const visual of this.visuals.values()) {
-      if (visual.collected || visual.heldBy !== null) continue;
+      if (visual.collected) continue;
       visual.group.position.lerp(visual.target, blend);
       visual.group.rotateOnAxis(visual.spinAxis, visual.spinSpeed * dt);
     }
@@ -122,7 +122,7 @@ export class SalvageObjects {
   ): { id: string; name: string; distance: number } | null {
     let best: { id: string; name: string; distance: number } | null = null;
     for (const [id, visual] of this.visuals) {
-      if (visual.collected || visual.heldBy !== null) continue;
+      if (visual.collected) continue;
       const p = visual.group.position;
       const distance = Math.hypot(p.x - position.x, p.y - position.y, p.z - position.z);
       if (distance <= range && (!best || distance < best.distance)) {

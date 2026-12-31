@@ -37,6 +37,7 @@ export interface MultiplayerCallbacks {
   onStatus: (connected: boolean) => void;
   onCollision: (surface: string, impactSpeed: number) => void;
   onStunned: (seconds: number) => void;
+  onGrabDenied: (objectId: string) => void;
   onServerOutdated: () => void;
 }
 
@@ -118,6 +119,9 @@ export class MultiplayerClient {
             message['collected'] as number,
             message['total'] as number,
           );
+          break;
+        case 'grabDenied':
+          this.callbacks.onGrabDenied(message['objectId'] as string);
           break;
         case 'stunned':
           this.callbacks.onStunned(message['seconds'] as number);

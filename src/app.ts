@@ -261,6 +261,9 @@ export class App {
           true,
         );
       },
+      onGrabDenied: (objectId) => {
+        if (this.heldSalvage?.id === objectId) this.heldSalvage = null;
+      },
       onStunned: (seconds) => {
         this.stunnedUntil = performance.now() + seconds * 1000;
         this.heldSalvage = null;

@@ -428,14 +428,23 @@ wss.on('connection', (ws) => {
       }
       case 'grabStart': {
         const item = salvage.find((entry) => entry.id === message.objectId);
-        if (!item || item.collected || item.heldBy !== null) break;
-        if (salvage.some((entry) => entry.heldBy === id)) break; // one at a time
+        if (!item || item.collected || item.heldBy !== null) {
+          send(player, { type: 'grabDenied', objectId: message.objectId });
+          break;
+        }
+        if (salvage.some((entry) => entry.heldBy === id)) {
+          send(player, { type: 'grabDenied', objectId: message.objectId });
+          break;
+        }
         const dist = Math.hypot(
           item.position[0] - player.state.position.x,
           item.position[1] - player.state.position.y,
           item.position[2] - player.state.position.z,
         );
-        if (dist > GRAB_RANGE) break;
+        if (dist > GRAB_RANGE) {
+          send(player, { type: 'grabDenied', objectId: message.objectId });
+          break;
+        }
         item.heldBy = id;
         item.lastTouchedBy = player.name;
         broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
