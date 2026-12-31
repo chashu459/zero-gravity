@@ -528,6 +528,101 @@ wss.on('connection', (ws) => {
 // ------------------------------------------------------------------ tick
 // Authoritative simulation at 60 Hz; state broadcast at 30 Hz.
 let tickCount = 0;
+// Drone <-> salvage collision: sphere-sphere momentum exchange using the
+// item's mass (drone mass = 1) and material restitution. The holder is
+// exempt for their own towed item (the spring owns that relationship);
+// anyone else can knock a held item around.
+function collideDronesWithSalvage() {
+  for (const player of players.values()) {
+    for (const item of salvage) {
+      if (item.collected || item.heldBy === player.id) continue;
+      const p = player.state.position;
+      const dx = item.position[0] - p.x;
+      const dy = item.position[1] - p.y;
+      const dz = item.position[2] - p.z;
+      const minDist = player.config.playerRadius + SALVAGE_RADIUS;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist >= minDist || dist < 1e-6) continue;
+      const nx = dx / dist, ny = dy / dist, nz = dz / dist;
+      const pv = player.state.velocity;
+      const rvx = item.velocity[0] - pv.x;
+      const rvy = item.velocity[1] - pv.y;
+      const rvz = item.velocity[2] - pv.z;
+      const vn = rvx * nx + rvy * ny + rvz * nz;
+      // Separate positionally, split by inverse mass.
+      const itemMass = Math.max(0.1, item.mass ?? 1);
+      const overlap = minDist - dist;
+      const playerShare = itemMass / (1 + itemMass);
+      p.x -= nx * overlap * playerShare;
+      p.y -= ny * overlap * playerShare;
+      p.z -= nz * overlap * playerShare;
+      item.position[0] += nx * overlap * (1 - playerShare);
+      item.position[1] += ny * overlap * (1 - playerShare);
+      item.position[2] += nz * overlap * (1 - playerShare);
+      if (vn >= 0) continue; // already separating
+      const restitution = MATERIAL_RESTITUTION[item.material] ?? 0.45;
+      const impulse = (-(1 + restitution) * vn) / (1 + 1 / itemMass);
+      pv.x -= impulse * nx;
+      pv.y -= impulse * ny;
+      pv.z -= impulse * nz;
+      item.velocity[0] += (impulse / itemMass) * nx;
+      item.velocity[1] += (impulse / itemMass) * ny;
+      item.velocity[2] += (impulse / itemMass) * nz;
+      if (-vn > 0.8) {
+        send(player, { type: 'collision', surface: 'bouncy', impactSpeed: -vn });
+        broadcast({
+          type: 'salvageCollision',
+          material: item.material ?? 'metal',
+          surface: 'panel',
+          impactSpeed: -vn,
+          position: item.position,
+        });
+      }
+    }
+  }
+}
+
+// Salvage <-> salvage: equal treatment, masses decide who moves.
+function collideSalvagePairs() {
+  for (let i = 0; i < salvage.length; i++) {
+    for (let j = i + 1; j < salvage.length; j++) {
+      const a = salvage[i], b = salvage[j];
+      if (a.collected || b.collected) continue;
+      const dx = b.position[0] - a.position[0];
+      const dy = b.position[1] - a.position[1];
+      const dz = b.position[2] - a.position[2];
+      const minDist = SALVAGE_RADIUS * 2;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist >= minDist || dist < 1e-6) continue;
+      const nx = dx / dist, ny = dy / dist, nz = dz / dist;
+      const ma = Math.max(0.1, a.mass ?? 1), mb = Math.max(0.1, b.mass ?? 1);
+      const overlap = minDist - dist;
+      const aShare = mb / (ma + mb);
+      a.position[0] -= nx * overlap * aShare;
+      a.position[1] -= ny * overlap * aShare;
+      a.position[2] -= nz * overlap * aShare;
+      b.position[0] += nx * overlap * (1 - aShare);
+      b.position[1] += ny * overlap * (1 - aShare);
+      b.position[2] += nz * overlap * (1 - aShare);
+      const vn =
+        (b.velocity[0] - a.velocity[0]) * nx +
+        (b.velocity[1] - a.velocity[1]) * ny +
+        (b.velocity[2] - a.velocity[2]) * nz;
+      if (vn >= 0) continue;
+      const restitution =
+        ((MATERIAL_RESTITUTION[a.material] ?? 0.45) +
+          (MATERIAL_RESTITUTION[b.material] ?? 0.45)) / 2;
+      const impulse = (-(1 + restitution) * vn) / (1 / ma + 1 / mb);
+      a.velocity[0] -= (impulse / ma) * nx;
+      a.velocity[1] -= (impulse / ma) * ny;
+      a.velocity[2] -= (impulse / ma) * nz;
+      b.velocity[0] += (impulse / mb) * nx;
+      b.velocity[1] += (impulse / mb) * ny;
+      b.velocity[2] += (impulse / mb) * nz;
+    }
+  }
+}
+
 setInterval(() => {
   tickCount++;
   const now = Date.now();
@@ -649,6 +744,8 @@ setInterval(() => {
     checkDeposit(item, holder.name);
   }
 
+  collideDronesWithSalvage();
+  collideSalvagePairs();
   stepSalvage(TICK_DT);
 
   if (tickCount % 2 === 0 && players.size > 0) {

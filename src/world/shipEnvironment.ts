@@ -21,6 +21,29 @@ import type { Collider } from '../physics/colliders';
 import { WorldBuilder } from './components';
 import { DIRECTIONS, DARK_STRUCTURE_COLOR, STRUCTURE_COLOR } from './materials';
 
+/** Uniform ship scale: rooms/tunnels/spacing all grow together so the
+ * layout proportions stay exactly as designed, just vaster. Central
+ * chamber 22 m -> ~31 m, tunnels 4 m -> 5.6 m across. Salvage/gravity/
+ * deposit positions in worldData.json are pre-scaled to match. */
+export const SHIP_SCALE = 1.4;
+
+const scaleCollider = (collider: Collider): Collider =>
+  collider.kind === 'aabb'
+    ? {
+        ...collider,
+        min: vec3(collider.min.x * SHIP_SCALE, collider.min.y * SHIP_SCALE, collider.min.z * SHIP_SCALE),
+        max: vec3(collider.max.x * SHIP_SCALE, collider.max.y * SHIP_SCALE, collider.max.z * SHIP_SCALE),
+      }
+    : {
+        ...collider,
+        center: vec3(
+          collider.center.x * SHIP_SCALE,
+          collider.center.y * SHIP_SCALE,
+          collider.center.z * SHIP_SCALE,
+        ),
+        radius: collider.radius * SHIP_SCALE,
+      };
+
 export interface TestEnvironment {
   group: THREE.Group;
   colliders: readonly Collider[];
@@ -429,7 +452,8 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.pad(vec3(4.9, -5.6, 18.2), vec3(1.6, 1.6, 1.6), 'padded');
 
   b.finalize(); // merge static geometry by material (draw-call reduction)
-  return { group: b.group, colliders: b.colliders };
+  b.group.scale.setScalar(SHIP_SCALE);
+  return { group: b.group, colliders: b.colliders.map(scaleCollider) };
 }
 
 /**
@@ -449,7 +473,7 @@ export interface BuiltScene {
 export function buildScene(): BuiltScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05070c);
-  scene.fog = new THREE.Fog(0x05070c, 45, 110);
+  scene.fog = new THREE.Fog(0x05070c, 60, 155);
 
   const environment = buildShipEnvironment();
   scene.add(environment.group);
@@ -471,8 +495,8 @@ export function buildScene(): BuiltScene {
     [45.5, 20, -4], // reactor annex
   ];
   for (const [x, y, z] of lightPositions) {
-    const light = new THREE.PointLight(0xfff2e0, 380, 42, 2);
-    light.position.set(x, y, z);
+    const light = new THREE.PointLight(0xfff2e0, 650, 60, 2);
+    light.position.set(x * SHIP_SCALE, y * SHIP_SCALE, z * SHIP_SCALE);
     scene.add(light);
   }
 
@@ -482,9 +506,9 @@ export function buildScene(): BuiltScene {
   const dustCount = 900;
   const positions = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
-    positions[i * 3] = (rand() - 0.5) * 24;
-    positions[i * 3 + 1] = (rand() - 0.5) * 24;
-    positions[i * 3 + 2] = (rand() - 0.5) * 24;
+    positions[i * 3] = (rand() - 0.5) * 34;
+    positions[i * 3 + 1] = (rand() - 0.5) * 34;
+    positions[i * 3 + 2] = (rand() - 0.5) * 34;
   }
   const dustGeometry = new THREE.BufferGeometry();
   dustGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
