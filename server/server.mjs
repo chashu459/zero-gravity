@@ -154,8 +154,13 @@ const httpServer = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': MIME[extname(filePath)] ?? 'application/octet-stream' });
     res.end(body);
   } catch {
-    res.writeHead(404, { 'content-type': 'text/plain' });
-    res.end('Not found. Build the client first (npm run build), or use the Vite dev server.');
+    res.writeHead(404, { 'content-type': 'text/html' });
+    res.end(
+      '<h1>Zero-Gravity Salvage server</h1>' +
+        `<p>Multiplayer server is running (${players.size} online). ` +
+        'The game client is not built on this host — open the client ' +
+        'deployment, or build it here with <code>npm run build</code>.</p>',
+    );
   }
 });
 

@@ -10,6 +10,8 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm ci --omit=dev
+    # Builds the client too, so the onrender URL serves the game itself
+    # (same-host WebSocket, no VITE_MULTIPLAYER_URL needed).
+    buildCommand: npm ci && npm run build
     startCommand: node server/server.mjs
     healthCheckPath: /health
