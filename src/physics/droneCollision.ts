@@ -1,28 +1,38 @@
 /**
  * Player-vs-remote-drone collision.
  *
- * Each drone is a sphere. The local player is pushed out of overlap and
- * their velocity component along the contact normal is reflected relative
- * to the other drone's velocity (restitution < 1, so it's springy but
- * loses a little energy). A fast drone hitting a stationary one bounces
- * off; two drones approaching head-on rebound from each other. The remote
- * drone itself is not moved — its own client owns its state — so both
- * players feel the bump from their own side.
+ * Each drone is a sphere, all the same mass. The local player is pushed
+ * out of overlap and takes half the collision impulse; the other half is
+ * reported so it can be relayed (via the server) to the other drone's
+ * client, which applies it to its own velocity. So you really can shove
+ * a teammate across the room — momentum is conserved (minus restitution
+ * losses), and a head-on approach rebounds both drones.
  */
 
 import { add, dot, length, scale, sub, vec3, type Vec3 } from '../core/vec3';
 import type { CollisionEvent } from './colliders';
 
 export interface DroneBody {
+  /** Remote player id, when known (for impulse relay). */
+  id?: number;
   position: Vec3;
   velocity: Vec3;
   radius: number;
+}
+
+/** Impulse to relay to the other drone's client. */
+export interface DroneImpulse {
+  targetId: number;
+  /** Velocity change for the target drone. */
+  deltaVelocity: Vec3;
+  approachSpeed: number;
 }
 
 export interface DroneCollisionResult {
   position: Vec3;
   velocity: Vec3;
   event: CollisionEvent | null;
+  impulses: DroneImpulse[];
 }
 
 export function collideWithDrones(
@@ -35,6 +45,7 @@ export function collideWithDrones(
   let pos = position;
   let vel = velocity;
   let strongest: CollisionEvent | null = null;
+  const impulses: DroneImpulse[] = [];
 
   for (const drone of drones) {
     const delta = sub(pos, drone.position);
@@ -50,10 +61,17 @@ export function collideWithDrones(
     const relative = sub(vel, drone.velocity);
     const approachSpeed = -dot(relative, normal);
     if (approachSpeed > 0) {
-      // Reflect the normal component of relative velocity, scaled by
-      // restitution, then convert back to world velocity.
-      const impulse = scale(normal, approachSpeed * (1 + restitution));
-      vel = add(vel, impulse);
+      // Equal masses: each drone takes half the impulse. Local half now,
+      // remote half relayed to the other client.
+      const halfImpulse = (approachSpeed * (1 + restitution)) / 2;
+      vel = add(vel, scale(normal, halfImpulse));
+      if (drone.id !== undefined) {
+        impulses.push({
+          targetId: drone.id,
+          deltaVelocity: scale(normal, -halfImpulse),
+          approachSpeed,
+        });
+      }
       if (!strongest || approachSpeed > strongest.impactSpeed) {
         strongest = {
           surface: 'bouncy',
@@ -65,5 +83,5 @@ export function collideWithDrones(
     }
   }
 
-  return { position: pos, velocity: vel, event: strongest };
+  return { position: pos, velocity: vel, event: strongest, impulses };
 }

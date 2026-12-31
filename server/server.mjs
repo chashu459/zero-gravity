@@ -100,6 +100,7 @@ const publicSalvage = () =>
 
 // ---------------------------------------------------------------- players
 let nextId = 1;
+const lastBumpAt = new Map(); // pair key -> timestamp, bump dedupe
 const players = new Map(); // id -> {id,name,color,position,velocity,orientation,ws}
 
 const publicPlayer = (player) => ({
@@ -238,6 +239,32 @@ wss.on('connection', (ws) => {
           total: salvage.length,
         });
         broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
+        break;
+      }
+      case 'bump': {
+        // Drone-vs-drone impulse relay. Both clients detect the same bump,
+        // so dedupe per pair for 300 ms or the shove would double.
+        const target = players.get(message.targetId);
+        const delta = message.deltaVelocity;
+        if (!target || target.id === id || !Array.isArray(delta)) break;
+        const magnitude = Math.hypot(delta[0] ?? 0, delta[1] ?? 0, delta[2] ?? 0);
+        if (!Number.isFinite(magnitude) || magnitude === 0 || magnitude > 20) break;
+        const dist = Math.hypot(
+          target.position[0] - player.position[0],
+          target.position[1] - player.position[1],
+          target.position[2] - player.position[2],
+        );
+        if (dist > 2.5) break; // not actually touching (generous for latency)
+        const pairKey = [id, target.id].sort((a, b) => a - b).join(':');
+        const now = Date.now();
+        if (now - (lastBumpAt.get(pairKey) ?? 0) < 300) break;
+        lastBumpAt.set(pairKey, now);
+        send(target, {
+          type: 'impulse',
+          deltaVelocity: delta,
+          fromName: player.name,
+          approachSpeed: message.approachSpeed ?? magnitude,
+        });
         break;
       }
       case 'resetSalvage': {

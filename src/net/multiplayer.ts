@@ -33,6 +33,7 @@ export interface MultiplayerCallbacks {
   onSalvage: (objects: SalvageObjectState[], collected: number, total: number) => void;
   onSalvageCollected: (name: string, byName: string, collected: number, total: number) => void;
   onStatus: (connected: boolean) => void;
+  onImpulse: (deltaVelocity: [number, number, number], approachSpeed: number) => void;
 }
 
 export class MultiplayerClient {
@@ -100,6 +101,12 @@ export class MultiplayerClient {
             message['total'] as number,
           );
           break;
+        case 'impulse':
+          this.callbacks.onImpulse(
+            message['deltaVelocity'] as [number, number, number],
+            message['approachSpeed'] as number,
+          );
+          break;
         case 'salvageCollected':
           this.callbacks.onSalvageCollected(
             message['name'] as string,
@@ -146,6 +153,14 @@ export class MultiplayerClient {
 
   sendChat(text: string): void {
     this.send({ type: 'chat', text });
+  }
+
+  sendBump(
+    targetId: number,
+    deltaVelocity: [number, number, number],
+    approachSpeed: number,
+  ): void {
+    this.send({ type: 'bump', targetId, deltaVelocity, approachSpeed });
   }
 
   grab(objectId: string): void {

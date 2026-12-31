@@ -224,6 +224,17 @@ export class App {
         this.gameHud.addChat('Ship', 0xffd54f, `${byName} retrieved ${name}`, true);
       },
       onStatus: (connected) => this.gameHud.setStatus(connected),
+      onImpulse: (deltaVelocity, approachSpeed) => {
+        this.player.velocity.x += deltaVelocity[0];
+        this.player.velocity.y += deltaVelocity[1];
+        this.player.velocity.z += deltaVelocity[2];
+        this.collisionSound.play({
+          surface: 'bouncy',
+          impactSpeed: approachSpeed,
+          normal: { x: 0, y: 0, z: 0 },
+          position: this.player.position,
+        });
+      },
     });
     this.multiplayer.connect();
 
@@ -355,7 +366,8 @@ export class App {
       }
       // Drone-vs-drone collision: springy bump off other players.
       if (this.remoteDrones.size > 0) {
-        const bodies = [...this.remoteDrones.values()].map((drone) => ({
+        const bodies = [...this.remoteDrones.entries()].map(([id, drone]) => ({
+          id,
           position: {
             x: drone.model.position.x,
             y: drone.model.position.y,
@@ -373,6 +385,17 @@ export class App {
         );
         this.player.position = bump.position;
         this.player.velocity = bump.velocity;
+        for (const impulse of bump.impulses) {
+          this.multiplayer.sendBump(
+            impulse.targetId,
+            [
+              impulse.deltaVelocity.x,
+              impulse.deltaVelocity.y,
+              impulse.deltaVelocity.z,
+            ],
+            impulse.approachSpeed,
+          );
+        }
         if (
           bump.event &&
           (!strongestEvent || bump.event.impactSpeed > strongestEvent.impactSpeed)
