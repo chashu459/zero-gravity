@@ -1,14 +1,17 @@
 /**
  * Multiplayer server for the zero-gravity salvage prototype.
  *
- * Simple model, chosen for reliability over scalability:
- *  - Clients simulate their own drone (position/orientation) and send state
- *    at ~20 Hz; the server relays everyone's state to everyone.
- *  - The server owns shared world state: the salvage objects (simulated
- *    here: drift + gravity-node pull + bounce inside their home room) and
- *    the collected count. Grabs are validated against the player's last
- *    known position.
- *  - Chat is relayed verbatim with the sender's name/colour.
+ * Authoritative model: the server is the source of truth and simulates
+ * everything — player movement (thrust/brake/gravity/wall surfaces),
+ * drone-vs-drone momentum, salvage drift and dragging, deposits.
+ * Clients send only input intent + look orientation (and their tuning
+ * config) and render the state the server broadcasts at 30 Hz. A paused
+ * or hidden client therefore can't freeze its drone for everyone else:
+ * its intent expires and the drone keeps drifting here.
+ *
+ * The simulation code is the client's own TypeScript physics/world
+ * modules, compiled to server-dist/ (`npm run build:server`), so server
+ * and client can never disagree about the ship or the rules.
  *
  * Also serves the built client from ../dist when present, so
  * `npm run build && npm run server` is a complete deployment. In dev,
@@ -22,7 +25,18 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { WebSocketServer } from 'ws';
+
+const require = createRequire(import.meta.url);
+const { buildColliders } = require('../server-dist/world/shipEnvironment.js');
+const { stepMovement, NEUTRAL_INTENT } = require('../server-dist/physics/movement.js');
+const { collideWithDrones } = require('../server-dist/physics/droneCollision.js');
+const { playerBasis } = require('../server-dist/player/playerState.js');
+const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfig.js');
+
+const COLLIDERS = buildColliders();
+const TICK_DT = 1 / 60;
 import { ADMIN_PAGE } from './adminPage.mjs';
 import worldData from '../src/world/worldData.json' with { type: 'json' };
 
@@ -35,7 +49,7 @@ function logChat(from, text, system = false) {
   if (chatLog.length > 100) chatLog.shift();
 }
 const DIST_DIR = fileURLToPath(new URL('../dist', import.meta.url));
-const GRAB_RANGE = 3.5;
+const GRAB_RANGE = 5.5;
 const PLAYER_COLORS = [
   0xffa726, 0x26c6da, 0xab7df8, 0x66d17a,
   0xf06292, 0x5c8dff, 0xffd54f, 0x4db6ac,
@@ -51,15 +65,48 @@ function freshSalvage() {
     bounds: item.bounds,
     collected: false,
     collectedBy: null,
+    heldBy: null,
+    lastTouchedBy: null,
   }));
 }
 let salvage = freshSalvage();
 const collectedCount = () => salvage.filter((item) => item.collected).length;
 
 const GRAVITY = worldData.gravityNode;
+const DEPOSIT = worldData.depositZone;
+
+function collectSalvage(item, byName) {
+  item.collected = true;
+  item.collectedBy = byName;
+  item.heldBy = null;
+  logChat('Ship', `${byName} deposited ${item.name}`, true);
+  console.log(`[server] ${byName} deposited ${item.name} (${collectedCount()}/${salvage.length})`);
+  broadcast({
+    type: 'salvageCollected',
+    objectId: item.id,
+    name: item.name,
+    byName,
+    collected: collectedCount(),
+    total: salvage.length,
+  });
+  broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
+}
+
+function checkDeposit(item, byName) {
+  if (item.collected) return false;
+  const dist = Math.hypot(
+    item.position[0] - DEPOSIT.position[0],
+    item.position[1] - DEPOSIT.position[1],
+    item.position[2] - DEPOSIT.position[2],
+  );
+  if (dist > DEPOSIT.radius) return false;
+  collectSalvage(item, byName ?? item.lastTouchedBy ?? 'Ship');
+  return true;
+}
 function stepSalvage(dt) {
   for (const item of salvage) {
-    if (item.collected) continue;
+    if (item.collected || item.heldBy !== null) continue;
+    if (checkDeposit(item)) continue; // thrown into the deposit ring
     const [x, y, z] = item.position;
     const [gx, gy, gz] = GRAVITY.position;
     const dx = gx - x;
@@ -105,21 +152,48 @@ const publicSalvage = () =>
     position: item.position,
     collected: item.collected,
     collectedBy: item.collectedBy,
+    heldBy: item.heldBy,
   }));
 
 // ---------------------------------------------------------------- players
 let nextId = 1;
-const lastBumpAt = new Map(); // pair key -> timestamp, bump dedupe
 const players = new Map(); // id -> {id,name,color,position,velocity,orientation,ws}
 
 const publicPlayer = (player) => ({
   id: player.id,
   name: player.name,
   color: player.color,
-  position: player.position,
-  velocity: player.velocity,
-  orientation: player.orientation,
+  position: [player.state.position.x, player.state.position.y, player.state.position.z],
+  velocity: [player.state.velocity.x, player.state.velocity.y, player.state.velocity.z],
+  orientation: [
+    player.state.orientation.x,
+    player.state.orientation.y,
+    player.state.orientation.z,
+    player.state.orientation.w,
+  ],
 });
+
+const clamp = (value, min, max, fallback) =>
+  Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+
+/** Client tuning config, clamped to sane ranges (server stays in charge). */
+function sanitizeConfig(raw) {
+  const d = DEFAULT_MOVEMENT_CONFIG;
+  if (!raw || typeof raw !== 'object') return { ...d };
+  return {
+    ...d,
+    acceleration: clamp(raw.acceleration, 0.1, 20, d.acceleration),
+    maxSpeed: clamp(raw.maxSpeed, 1, 60, d.maxSpeed),
+    maxSpeedUncapped: raw.maxSpeedUncapped === true,
+    brakeStrength: clamp(raw.brakeStrength, 0.5, 60, d.brakeStrength),
+    rollSpeed: clamp(raw.rollSpeed, 0.1, 6, d.rollSpeed),
+    bounceRestitution: clamp(raw.bounceRestitution, 0, 1.5, d.bounceRestitution),
+    boostSpeed: clamp(raw.boostSpeed, 0, 30, d.boostSpeed),
+    gravityStrength: clamp(raw.gravityStrength, 0, 400, d.gravityStrength),
+    gravityRadius: clamp(raw.gravityRadius, 0, 40, d.gravityRadius),
+    droneRestitution: clamp(raw.droneRestitution, 0, 1.5, d.droneRestitution),
+  };
+}
 
 function broadcast(message, exceptId = null) {
   const text = JSON.stringify(message);
@@ -259,15 +333,21 @@ wss.on('connection', (ws) => {
     id,
     name: `Drone-${id}`,
     color: PLAYER_COLORS[(id - 1) % PLAYER_COLORS.length],
-    position: [0, 0, 0],
-    velocity: [0, 0, 0],
-    orientation: [0, 0, 0, 1],
+    state: {
+      position: { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+      orientation: { x: 0, y: 0, z: 0, w: 1 },
+    },
+    intent: { ...NEUTRAL_INTENT },
+    config: { ...DEFAULT_MOVEMENT_CONFIG },
+    lastInputAt: Date.now(),
     ws,
   };
   players.set(id, player);
 
   send(player, {
     type: 'welcome',
+    features: ['authoritative', 'drag-salvage', 'admin'],
     id,
     color: player.color,
     players: [...players.values()].map(publicPlayer),
@@ -303,10 +383,31 @@ wss.on('connection', (ws) => {
         }
         break;
       }
-      case 'state': {
-        if (Array.isArray(message.position)) player.position = message.position;
-        if (Array.isArray(message.velocity)) player.velocity = message.velocity;
-        if (Array.isArray(message.orientation)) player.orientation = message.orientation;
+      case 'input': {
+        const intent = message.intent ?? {};
+        const axis = (v) => clamp(Math.round(Number(v) || 0), -1, 1, 0);
+        player.intent = {
+          forward: axis(intent.forward),
+          right: axis(intent.right),
+          head: axis(intent.head),
+          roll: 0, // look orientation (incl. roll) is client-owned
+          braking: intent.braking === true,
+        };
+        if (Array.isArray(message.orientation) && message.orientation.length === 4) {
+          const [x, y, z, w] = message.orientation.map((v) => Number(v) || 0);
+          const len = Math.hypot(x, y, z, w) || 1;
+          player.state.orientation = { x: x / len, y: y / len, z: z / len, w: w / len };
+        }
+        player.lastInputAt = Date.now();
+        break;
+      }
+      case 'config': {
+        player.config = sanitizeConfig(message.config);
+        break;
+      }
+      case 'resetPlayer': {
+        player.state.position = { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 };
+        player.state.velocity = { x: 0, y: 0, z: 0 };
         break;
       }
       case 'chat': {
@@ -317,54 +418,29 @@ wss.on('connection', (ws) => {
         }
         break;
       }
-      case 'grab': {
+      case 'grabStart': {
         const item = salvage.find((entry) => entry.id === message.objectId);
-        if (!item || item.collected) break;
+        if (!item || item.collected || item.heldBy !== null) break;
+        if (salvage.some((entry) => entry.heldBy === id)) break; // one at a time
         const dist = Math.hypot(
-          item.position[0] - player.position[0],
-          item.position[1] - player.position[1],
-          item.position[2] - player.position[2],
+          item.position[0] - player.state.position.x,
+          item.position[1] - player.state.position.y,
+          item.position[2] - player.state.position.z,
         );
         if (dist > GRAB_RANGE) break;
-        item.collected = true;
-        item.collectedBy = player.name;
-        logChat('Ship', `${player.name} retrieved ${item.name}`, true);
-        console.log(`[server] ${player.name} retrieved ${item.name} (${collectedCount()}/${salvage.length})`);
-        broadcast({
-          type: 'salvageCollected',
-          objectId: item.id,
-          name: item.name,
-          byName: player.name,
-          collected: collectedCount(),
-          total: salvage.length,
-        });
+        item.heldBy = id;
+        item.lastTouchedBy = player.name;
         broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
         break;
       }
-      case 'bump': {
-        // Drone-vs-drone impulse relay. Both clients detect the same bump,
-        // so dedupe per pair for 300 ms or the shove would double.
-        const target = players.get(message.targetId);
-        const delta = message.deltaVelocity;
-        if (!target || target.id === id || !Array.isArray(delta)) break;
-        const magnitude = Math.hypot(delta[0] ?? 0, delta[1] ?? 0, delta[2] ?? 0);
-        if (!Number.isFinite(magnitude) || magnitude === 0 || magnitude > 20) break;
-        const dist = Math.hypot(
-          target.position[0] - player.position[0],
-          target.position[1] - player.position[1],
-          target.position[2] - player.position[2],
-        );
-        if (dist > 2.5) break; // not actually touching (generous for latency)
-        const pairKey = [id, target.id].sort((a, b) => a - b).join(':');
-        const now = Date.now();
-        if (now - (lastBumpAt.get(pairKey) ?? 0) < 300) break;
-        lastBumpAt.set(pairKey, now);
-        send(target, {
-          type: 'impulse',
-          deltaVelocity: delta,
-          fromName: player.name,
-          approachSpeed: message.approachSpeed ?? magnitude,
-        });
+      case 'release': {
+        const item = salvage.find((entry) => entry.id === message.objectId);
+        if (!item || item.heldBy !== id) break;
+        item.heldBy = null;
+        // Item keeps the velocity the server tracked while towing.
+        if (!checkDeposit(item, player.name)) {
+          broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
+        }
         break;
       }
       case 'resetSalvage': {
@@ -385,6 +461,12 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    for (const item of salvage) {
+      if (item.heldBy === id) {
+        item.heldBy = null;
+        item.velocity = [0, 0, 0];
+      }
+    }
     players.delete(id);
     broadcast({ type: 'playerLeft', id });
     broadcast({
@@ -399,19 +481,96 @@ wss.on('connection', (ws) => {
   });
 });
 
-// Relay player states at 20 Hz; simulate + relay salvage at 10 Hz.
+// ------------------------------------------------------------------ tick
+// Authoritative simulation at 60 Hz; state broadcast at 30 Hz.
+let tickCount = 0;
 setInterval(() => {
-  if (players.size === 0) return;
-  broadcast({ type: 'players', players: [...players.values()].map(publicPlayer) });
-}, 50);
-
-let lastSalvageTick = Date.now();
-setInterval(() => {
+  tickCount++;
   const now = Date.now();
-  const dt = Math.min(0.25, (now - lastSalvageTick) / 1000);
-  lastSalvageTick = now;
-  stepSalvage(dt);
-  if (players.size > 0) {
+
+  for (const player of players.values()) {
+    // Intent expires: a paused/hidden client stops thrusting, but its
+    // drone keeps drifting under server physics.
+    const intent = now - player.lastInputAt > 600 ? NEUTRAL_INTENT : player.intent;
+    const gravityNode = {
+      position: {
+        x: GRAVITY.position[0],
+        y: GRAVITY.position[1],
+        z: GRAVITY.position[2],
+      },
+      strength: player.config.gravityStrength,
+      radius: player.config.gravityRadius,
+    };
+    const event = stepMovement(
+      player.state,
+      intent,
+      player.config,
+      COLLIDERS,
+      TICK_DT,
+      [gravityNode],
+    );
+    if (event) {
+      send(player, { type: 'collision', surface: event.surface, impactSpeed: event.impactSpeed });
+    }
+  }
+
+  // Drone-vs-drone momentum, resolved once per pair on the server.
+  const list = [...players.values()];
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i];
+      const b = list[j];
+      const result = collideWithDrones(
+        a.state.position,
+        a.state.velocity,
+        a.config.playerRadius,
+        [{ id: b.id, position: b.state.position, velocity: b.state.velocity, radius: b.config.playerRadius }],
+        (a.config.droneRestitution + b.config.droneRestitution) / 2,
+      );
+      a.state.position = result.position;
+      a.state.velocity = result.velocity;
+      for (const impulse of result.impulses) {
+        b.state.velocity = {
+          x: b.state.velocity.x + impulse.deltaVelocity.x,
+          y: b.state.velocity.y + impulse.deltaVelocity.y,
+          z: b.state.velocity.z + impulse.deltaVelocity.z,
+        };
+      }
+      if (result.event) {
+        for (const player of [a, b]) {
+          send(player, {
+            type: 'collision',
+            surface: 'bouncy',
+            impactSpeed: result.event.impactSpeed,
+          });
+        }
+      }
+    }
+  }
+
+  // Held salvage tows 2.6 m in front of its holder, server-side.
+  for (const item of salvage) {
+    if (item.collected || item.heldBy === null) continue;
+    const holder = players.get(item.heldBy);
+    if (!holder) {
+      item.heldBy = null;
+      continue;
+    }
+    const basis = playerBasis(holder.state);
+    const target = [
+      holder.state.position.x + basis.forward.x * 2.6,
+      holder.state.position.y + basis.forward.y * 2.6,
+      holder.state.position.z + basis.forward.z * 2.6,
+    ];
+    item.velocity = target.map((v, axis) => (v - item.position[axis]) / TICK_DT);
+    item.position = target;
+    checkDeposit(item, holder.name);
+  }
+
+  stepSalvage(TICK_DT);
+
+  if (tickCount % 2 === 0 && players.size > 0) {
+    broadcast({ type: 'players', players: [...players.values()].map(publicPlayer) });
     broadcast({
       type: 'salvage',
       salvage: publicSalvage(),
@@ -419,7 +578,7 @@ setInterval(() => {
       total: salvage.length,
     });
   }
-}, 100);
+}, 1000 / 60);
 
 httpServer.listen(PORT, () => {
   console.log(`[server] zero-gravity salvage server on http://localhost:${PORT} (ws path /ws)`);

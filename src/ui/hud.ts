@@ -12,7 +12,7 @@
 import { projectDirection } from '../camera/firstPersonCamera';
 import { BUILD_STAMP } from '../config/buildInfo';
 import type { MovementConfig } from '../config/movementConfig';
-import { dot, length, scale, type Vec3 } from '../core/vec3';
+import { dot, length, scale, sub, type Vec3 } from '../core/vec3';
 import { controlReference, type KeyBindings } from '../input/bindings';
 import { playerBasis, type PlayerState } from '../player/playerState';
 
@@ -28,7 +28,16 @@ function mustQuery<T extends HTMLElement>(selector: string): T {
   return element;
 }
 
+export interface FriendTracker {
+  id: number;
+  name: string;
+  color: number;
+  position: Vec3;
+}
+
 export class Hud {
+  private readonly trackerLayer = mustQuery<HTMLDivElement>('#trackers');
+  private readonly trackerElements = new Map<number, HTMLDivElement>();
   private readonly overlay = mustQuery<HTMLDivElement>('#overlay');
   private readonly speedValue = mustQuery<HTMLSpanElement>('#speed-value');
   private readonly speedBar = mustQuery<HTMLDivElement>('#speed-bar');
@@ -83,6 +92,60 @@ export class Hud {
       aspect,
       speed,
     );
+  }
+
+  /**
+   * Friend trackers: a marker per remote drone. On-screen it sits on the
+   * drone; off-screen or behind, it clamps to the screen edge with an
+   * arrow pointing the way to turn. Name + distance always shown.
+   */
+  updateTrackers(
+    player: PlayerState,
+    config: MovementConfig,
+    aspect: number,
+    friends: FriendTracker[],
+  ): void {
+    const seen = new Set<number>();
+    if (config.showFriendTrackers) {
+      for (const friend of friends) {
+        seen.add(friend.id);
+        let element = this.trackerElements.get(friend.id);
+        if (!element) {
+          element = document.createElement('div');
+          element.className = 'friend-tracker';
+          element.innerHTML =
+            '<span class="tracker-arrow">➤</span><span class="tracker-label"></span>';
+          this.trackerLayer.appendChild(element);
+          this.trackerElements.set(friend.id, element);
+        }
+        const toFriend = sub(friend.position, player.position);
+        const distance = length(toFriend);
+        const projected = projectDirection(toFriend, player, config.fieldOfView, aspect);
+        const x = (projected.ndcX * 0.5 + 0.5) * window.innerWidth;
+        const y = (0.5 - projected.ndcY * 0.5) * window.innerHeight;
+        const colorCss = `#${friend.color.toString(16).padStart(6, '0')}`;
+        element.style.transform =
+          `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+        element.style.color = colorCss;
+        element.style.opacity = distance < 4 && !projected.clamped ? '0.35' : '0.95';
+        const arrow = element.firstElementChild as HTMLSpanElement;
+        if (projected.clamped) {
+          const angle = Math.atan2(y - window.innerHeight / 2, x - window.innerWidth / 2);
+          arrow.style.transform = `rotate(${angle}rad)`;
+          arrow.style.opacity = '1';
+        } else {
+          arrow.style.opacity = '0';
+        }
+        const label = element.lastElementChild as HTMLSpanElement;
+        label.textContent = `${friend.name} · ${distance.toFixed(0)}m`;
+      }
+    }
+    for (const [id, element] of this.trackerElements) {
+      if (!seen.has(id)) {
+        element.remove();
+        this.trackerElements.delete(id);
+      }
+    }
   }
 
   private placeMarker(

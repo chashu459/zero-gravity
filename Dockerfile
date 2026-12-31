@@ -2,9 +2,11 @@
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --ignore-scripts
 COPY server ./server
-COPY src/world/worldData.json ./src/world/worldData.json
+COPY src ./src
+COPY tsconfig.server.json ./
+RUN npm run build:server && npm prune --omit=dev
 ENV PORT=8787
 EXPOSE 8787
 CMD ["node", "server/server.mjs"]

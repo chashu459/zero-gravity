@@ -23,6 +23,7 @@ export interface SalvageObjectState {
   position: [number, number, number];
   collected: boolean;
   collectedBy: string | null;
+  heldBy: number | null;
 }
 
 export interface MultiplayerCallbacks {
@@ -33,7 +34,8 @@ export interface MultiplayerCallbacks {
   onSalvage: (objects: SalvageObjectState[], collected: number, total: number) => void;
   onSalvageCollected: (name: string, byName: string, collected: number, total: number) => void;
   onStatus: (connected: boolean) => void;
-  onImpulse: (deltaVelocity: [number, number, number], approachSpeed: number) => void;
+  onCollision: (surface: string, impactSpeed: number) => void;
+  onServerOutdated: () => void;
 }
 
 export class MultiplayerClient {
@@ -45,6 +47,10 @@ export class MultiplayerClient {
     private readonly playerName: string,
     private readonly callbacks: MultiplayerCallbacks,
   ) {}
+
+  get connected(): boolean {
+    return this.socket?.readyState === WebSocket.OPEN && this.localId !== null;
+  }
 
   connect(): void {
     // Split hosting (e.g. client on Vercel, server on Fly.io): set
@@ -72,7 +78,11 @@ export class MultiplayerClient {
         return;
       }
       switch (message['type']) {
-        case 'welcome':
+        case 'welcome': {
+          const features = message['features'] as string[] | undefined;
+          if (!features?.includes('authoritative')) {
+            this.callbacks.onServerOutdated();
+          }
           this.localId = message['id'] as number;
           this.callbacks.onWelcome(this.localId, message['color'] as number);
           this.callbacks.onPlayers(message['players'] as RemotePlayerState[]);
@@ -82,6 +92,7 @@ export class MultiplayerClient {
             message['total'] as number,
           );
           break;
+        }
         case 'playerJoined':
           this.callbacks.onPlayers([message['player'] as RemotePlayerState]);
           break;
@@ -106,10 +117,10 @@ export class MultiplayerClient {
             message['total'] as number,
           );
           break;
-        case 'impulse':
-          this.callbacks.onImpulse(
-            message['deltaVelocity'] as [number, number, number],
-            message['approachSpeed'] as number,
+        case 'collision':
+          this.callbacks.onCollision(
+            message['surface'] as string,
+            message['impactSpeed'] as number,
           );
           break;
         case 'salvageCollected':
@@ -148,28 +159,31 @@ export class MultiplayerClient {
     }
   }
 
-  sendState(
-    position: [number, number, number],
-    velocity: [number, number, number],
+  sendInput(
+    intent: { forward: number; right: number; head: number; braking: boolean },
     orientation: [number, number, number, number],
   ): void {
-    this.send({ type: 'state', position, velocity, orientation });
+    this.send({ type: 'input', intent, orientation });
+  }
+
+  sendConfig(config: unknown): void {
+    this.send({ type: 'config', config });
+  }
+
+  resetPlayer(): void {
+    this.send({ type: 'resetPlayer' });
   }
 
   sendChat(text: string): void {
     this.send({ type: 'chat', text });
   }
 
-  sendBump(
-    targetId: number,
-    deltaVelocity: [number, number, number],
-    approachSpeed: number,
-  ): void {
-    this.send({ type: 'bump', targetId, deltaVelocity, approachSpeed });
+  grabStart(objectId: string): void {
+    this.send({ type: 'grabStart', objectId });
   }
 
-  grab(objectId: string): void {
-    this.send({ type: 'grab', objectId });
+  release(objectId: string): void {
+    this.send({ type: 'release', objectId });
   }
 
   resetSalvage(): void {

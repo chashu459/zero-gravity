@@ -35,8 +35,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-export function buildShipEnvironment(): TestEnvironment {
-  const b = new WorldBuilder();
+export function buildShipEnvironment(visuals = true): TestEnvironment {
+  const b = new WorldBuilder(visuals);
   const rand = seededRandom(20261230);
 
   // ------------------------------------------------------------------
@@ -460,4 +460,18 @@ export function buildScene(): BuiltScene {
     },
   ];
   return { scene, colliders, gravityNodeGroup };
+}
+
+
+/**
+ * Colliders only, no visuals — the authoritative server simulates the
+ * exact same ship the client renders.
+ */
+export function buildColliders(): Collider[] {
+  const environment = buildShipEnvironment(false);
+  const [gx = 0, gy = 0, gz = 0] = worldData.gravityNode.position;
+  return [
+    ...environment.colliders,
+    { kind: 'sphere', center: vec3(gx, gy, gz), radius: 1.1, surface: 'bouncy' },
+  ];
 }

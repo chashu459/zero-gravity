@@ -11,8 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "server": "node server/server.mjs",
-    "play": "npm run build && npm run server"
+    "server": "npm run build:server && node server/server.mjs",
+    "play": "npm run build && npm run build:server && node server/server.mjs",
+    "build:server": "tsc -p tsconfig.server.json && echo '{\"type\":\"commonjs\"}' > server-dist/package.json"
   },
   "dependencies": {
     "three": "^0.187.0",

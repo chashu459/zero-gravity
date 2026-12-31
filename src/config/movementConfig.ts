@@ -37,6 +37,7 @@ export interface MovementConfig {
   soundVolume: number;
   /** Collision sound mute. */
   soundMuted: boolean;
+  showFriendTrackers: boolean;
   /** Gravity node strength μ (acceleration = μ / (d² + 4), capped). */
   gravityStrength: number;
   /** Gravity node field radius, metres. */
@@ -58,6 +59,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   boostSpeed: 9,
   soundVolume: 0.8,
   soundMuted: false,
+  showFriendTrackers: true,
   gravityStrength: 90,
   gravityRadius: 16,
   droneRestitution: 0.85,
@@ -98,6 +100,8 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.boostSpeed)) config.boostSpeed = parsed.boostSpeed;
     if (isFiniteNumber(parsed.soundVolume)) config.soundVolume = parsed.soundVolume;
     if (typeof parsed.soundMuted === 'boolean') config.soundMuted = parsed.soundMuted;
+    if (typeof parsed.showFriendTrackers === 'boolean')
+      config.showFriendTrackers = parsed.showFriendTrackers;
     if (isFiniteNumber(parsed.gravityStrength)) config.gravityStrength = parsed.gravityStrength;
     if (isFiniteNumber(parsed.gravityRadius)) config.gravityRadius = parsed.gravityRadius;
     if (isFiniteNumber(parsed.droneRestitution)) config.droneRestitution = parsed.droneRestitution;

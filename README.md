@@ -214,16 +214,29 @@ server/
 tests/         unit tests: movement, quaternion, bindings, surfaces, gravity
 ```
 
-**Networking model.** Each client simulates its own drone and sends
-position/velocity/orientation at ~20 Hz; the server relays everyone's
-state, and clients interpolate remote drones toward the latest state.
-Drones collide with each other with real momentum transfer: equal-mass
-sphere-vs-sphere impulse (restitution tunable in the panel, default
-0.85), half applied locally and half relayed through the server to shove
-the other drone — drone bowling works. Bumps play the bouncy collision
-sound on both sides. The server owns shared world state: salvage objects are simulated there
-(drift, gravity-node pull, bounce inside their home room) and grabs are
-validated against the player's last known position. Chat is relayed
+**Networking model.** The server is authoritative — the source of
+truth. It simulates every drone (thrust, brake, gravity, wall surfaces,
+drone momentum), salvage, and deposits at 60 Hz, using the same
+TypeScript physics/world modules as the client (compiled to
+`server-dist/` via `npm run build:server`). Clients send only input
+intent + look orientation + tuning config, and render the state the
+server broadcasts at 30 Hz. A paused/hidden client's intent expires
+server-side and its drone keeps drifting. If no server is reachable,
+the client falls back to local simulation until one is.
+Drones collide with each other with real momentum transfer, resolved
+on the server: the rammed drone counts as half mass, so you plough
+through and they launch — drone bowling works. Bumps play the bouncy
+collision sound on both sides.
+
+**Friend trackers:** every other drone gets a HUD marker (name,
+distance, drone colour) that clamps to the screen edge with an arrow
+when they're off-screen or behind you. Toggle in the tuning panel.
+
+**Salvage is physical:** hold mouse click near an item to grab and tow
+it (it rides in front of your drone, following your aim), release to
+drop or throw it, and bank it by towing/throwing it into the green
+SALVAGE DEPOSIT ring in the cargo bay. While dragging, a DEPOSIT
+tracker marker points you home. Chat is relayed
 with name/colour. No prediction/rollback — at LAN/localhost latency,
 interpolation is smooth; this is a prototype model, not a scalable one.
 

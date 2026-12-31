@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "outDir": "server-dist",
+    "rootDir": "src",
+    "types": []
+  },
+  "include": [
+    "src/core/**/*.ts",
+    "src/player/**/*.ts",
+    "src/physics/**/*.ts",
+    "src/config/movementConfig.ts",
+    "src/world/components.ts",
+    "src/world/materials.ts",
+    "src/world/shipEnvironment.ts"
+  ]
+}

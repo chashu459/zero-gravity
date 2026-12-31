@@ -14,6 +14,7 @@ interface SalvageVisual {
   group: THREE.Group;
   target: THREE.Vector3;
   collected: boolean;
+  heldBy: number | null;
   name: string;
   spinAxis: THREE.Vector3;
   spinSpeed: number;
@@ -58,6 +59,7 @@ export class SalvageObjects {
         group,
         target: new THREE.Vector3(x, y, z),
         collected: false,
+        heldBy: null,
         name: item.name,
         spinAxis: new THREE.Vector3(
           Math.sin(index * 2.3),
@@ -76,15 +78,28 @@ export class SalvageObjects {
       if (!visual) continue;
       visual.target.set(object.position[0], object.position[1], object.position[2]);
       visual.collected = object.collected;
+      visual.heldBy = object.heldBy ?? null;
       visual.group.visible = !object.collected;
     }
+  }
+
+  /** Immediate local placement for the item this client is dragging. */
+  setLocalPosition(id: string, position: Vec3): void {
+    const visual = this.visuals.get(id);
+    if (!visual) return;
+    visual.group.position.set(position.x, position.y, position.z);
+    visual.target.copy(visual.group.position);
+  }
+
+  isCollected(id: string): boolean {
+    return this.visuals.get(id)?.collected ?? true;
   }
 
   /** Per-frame interpolation + gentle tumble. */
   update(dt: number): void {
     const blend = 1 - Math.exp(-8 * dt);
     for (const visual of this.visuals.values()) {
-      if (visual.collected) continue;
+      if (visual.collected || visual.heldBy !== null) continue;
       visual.group.position.lerp(visual.target, blend);
       visual.group.rotateOnAxis(visual.spinAxis, visual.spinSpeed * dt);
     }
@@ -97,7 +112,7 @@ export class SalvageObjects {
   ): { id: string; name: string; distance: number } | null {
     let best: { id: string; name: string; distance: number } | null = null;
     for (const [id, visual] of this.visuals) {
-      if (visual.collected) continue;
+      if (visual.collected || visual.heldBy !== null) continue;
       const p = visual.group.position;
       const distance = Math.hypot(p.x - position.x, p.y - position.y, p.z - position.z);
       if (distance <= range && (!best || distance < best.distance)) {

@@ -1,16 +1,19 @@
 /**
  * Player-vs-remote-drone collision.
  *
- * Each drone is a sphere, all the same mass. The local player is pushed
- * out of overlap and takes half the collision impulse; the other half is
- * reported so it can be relayed (via the server) to the other drone's
- * client, which applies it to its own velocity. So you really can shove
- * a teammate across the room — momentum is conserved (minus restitution
- * losses), and a head-on approach rebounds both drones.
+ * Each drone is a sphere. The local player is pushed out of overlap and
+ * takes a share of the collision impulse; the rest is reported so it can
+ * be relayed (via the server) to the other drone's client, which applies
+ * it to its own velocity. The other drone counts as half the local mass
+ * (OTHER_MASS_RATIO), so ramming feels like bowling, not hitting a wall:
+ * you plough on at reduced speed and they launch. Head-on, both rebound.
  */
 
 import { add, dot, length, scale, sub, vec3, type Vec3 } from '../core/vec3';
 import type { CollisionEvent } from './colliders';
+
+/** Other drone's mass relative to yours for impulse splitting. */
+export const OTHER_MASS_RATIO = 0.5;
 
 export interface DroneBody {
   /** Remote player id, when known (for impulse relay). */
@@ -61,14 +64,14 @@ export function collideWithDrones(
     const relative = sub(vel, drone.velocity);
     const approachSpeed = -dot(relative, normal);
     if (approachSpeed > 0) {
-      // Equal masses: each drone takes half the impulse. Local half now,
-      // remote half relayed to the other client.
-      const halfImpulse = (approachSpeed * (1 + restitution)) / 2;
-      vel = add(vel, scale(normal, halfImpulse));
+      const totalImpulse = approachSpeed * (1 + restitution);
+      const selfShare = OTHER_MASS_RATIO / (1 + OTHER_MASS_RATIO); // 1/3
+      const otherShare = 1 / (1 + OTHER_MASS_RATIO); // 2/3
+      vel = add(vel, scale(normal, totalImpulse * selfShare));
       if (drone.id !== undefined) {
         impulses.push({
           targetId: drone.id,
-          deltaVelocity: scale(normal, -halfImpulse),
+          deltaVelocity: scale(normal, -totalImpulse * otherShare),
           approachSpeed,
         });
       }

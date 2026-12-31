@@ -657,3 +657,35 @@ kbd {
 #chat-input:focus {
   border-color: var(--accent);
 }
+
+/* Friend trackers */
+#trackers {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.friend-tracker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  will-change: transform;
+}
+.tracker-arrow {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+}
+.tracker-label {
+  background: rgba(8, 12, 18, 0.55);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 2px 9px;
+}

@@ -45,14 +45,15 @@ import {
   type RemotePlayerState,
 } from './net/multiplayer';
 import { gravityStrengthAt, type GravityNode } from './physics/gravity';
-import { collideWithDrones } from './physics/droneCollision';
 import { NEUTRAL_INTENT, stepMovement } from './physics/movement';
 import {
   applyMouseLook,
   createPlayerState,
+  applyLocalRotation,
   resetPlayerState,
   type PlayerState,
 } from './player/playerState';
+import type { Vec3 } from './core/vec3';
 import { DebugPanel } from './ui/debugPanel';
 import { GameHud } from './ui/gameHud';
 import { Hud } from './ui/hud';
@@ -68,6 +69,7 @@ interface RemoteDrone {
   targetPosition: THREE.Vector3;
   targetOrientation: THREE.Quaternion;
   velocity: THREE.Vector3;
+  lastUpdate: number;
 }
 
 const NAME_STORAGE_KEY = 'zero-gravity-salvage:player-name';
@@ -101,6 +103,9 @@ export class App {
   private readonly remoteDrones = new Map<number, RemoteDrone>();
   private latestPlayers: RemotePlayerState[] = [];
   private nearestSalvage: { id: string; name: string } | null = null;
+  private heldSalvage: { id: string; name: string } | null = null;
+  /** Latest authoritative self state from the server (render target). */
+  private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
@@ -126,6 +131,7 @@ export class App {
 
     this.salvageObjects = new SalvageObjects(worldData.salvage);
     this.scene.add(this.salvageObjects.group);
+    this.scene.add(createDepositZone());
 
     this.hud = new Hud(this.bindings);
     const gameHudContainer = document.querySelector<HTMLElement>('#game-hud');
@@ -142,10 +148,14 @@ export class App {
     this.debugPanel = new DebugPanel(debugContainer, this.config, this.bindings, {
       onConfigChange: () => {
         saveMovementConfig(this.config);
+        this.multiplayer?.sendConfig(this.config);
         this.collisionSound.setVolume(this.config.soundVolume);
         this.collisionSound.setMuted(this.config.soundMuted);
       },
-      onResetPlayer: () => resetPlayerState(this.player),
+      onResetPlayer: () => {
+        if (this.multiplayer.connected) this.multiplayer.resetPlayer();
+        else resetPlayerState(this.player);
+      },
       onResetDefaults: () => {
         Object.assign(this.config, DEFAULT_MOVEMENT_CONFIG);
         clearSavedMovementConfig();
@@ -179,14 +189,28 @@ export class App {
 
     this.input = new InputManager(this.renderer.domElement, this.bindings, {
       onToggleDebug: () => this.debugPanel.toggle(),
-      onResetPlayer: () => resetPlayerState(this.player),
+      onResetPlayer: () => {
+        if (this.multiplayer.connected) this.multiplayer.resetPlayer();
+        else resetPlayerState(this.player);
+      },
       onInteract: () => {
-        if (this.nearestSalvage) this.multiplayer.grab(this.nearestSalvage.id);
+        if (this.heldSalvage) this.releaseHeld();
+        else if (this.nearestSalvage) this.startDrag(this.nearestSalvage);
       },
       onPointerLockChange: (locked) => {
         this.hud.setPointerLocked(locked);
         if (locked) this.collisionSound.ensureStarted();
       },
+    });
+
+    // Click-and-drag salvage: hold mouse to tow the item in front of the
+    // drone (it follows your aim), release to drop/throw it.
+    this.renderer.domElement.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || !document.pointerLockElement) return;
+      if (!this.heldSalvage && this.nearestSalvage) this.startDrag(this.nearestSalvage);
+    });
+    window.addEventListener('mouseup', (event) => {
+      if (event.button === 0 && this.heldSalvage) this.releaseHeld();
     });
 
     // Enter opens chat (and releases the mouse so you can type).
@@ -200,10 +224,9 @@ export class App {
     });
 
     this.multiplayer = new MultiplayerClient(loadPlayerName(), {
-      onWelcome: (id) => {
-        // Stagger spawns in the cargo bay so drones don't overlap.
-        this.player.position.x = ((id % 5) - 2) * 2.5;
-        this.player.position.y = ((id % 3) - 1) * 2;
+      onWelcome: () => {
+        // Server owns spawn + simulation; send our tuning config.
+        this.multiplayer.sendConfig(this.config);
       },
       onPlayers: (players) => this.applyPlayerStates(players),
       onPlayerLeft: (id) => {
@@ -221,16 +244,22 @@ export class App {
         this.gameHud.setObjective(collected, total);
       },
       onSalvageCollected: (name, byName) => {
-        this.gameHud.addChat('Ship', 0xffd54f, `${byName} retrieved ${name}`, true);
+        this.gameHud.addChat('Ship', 0xffd54f, `${byName} deposited ${name}`, true);
+        if (this.heldSalvage?.name === name) this.heldSalvage = null;
       },
       onStatus: (connected) => this.gameHud.setStatus(connected),
-      onImpulse: (deltaVelocity, approachSpeed) => {
-        this.player.velocity.x += deltaVelocity[0];
-        this.player.velocity.y += deltaVelocity[1];
-        this.player.velocity.z += deltaVelocity[2];
+      onServerOutdated: () => {
+        this.gameHud.addChat(
+          'Ship',
+          0xf0a35e,
+          'Connected server is running an older build — authoritative simulation needs a server redeploy.',
+          true,
+        );
+      },
+      onCollision: (surface, impactSpeed) => {
         this.collisionSound.play({
-          surface: 'bouncy',
-          impactSpeed: approachSpeed,
+          surface: surface as 'panel' | 'bouncy' | 'padded' | 'boost',
+          impactSpeed,
           normal: { x: 0, y: 0, z: 0 },
           position: this.player.position,
         });
@@ -267,6 +296,23 @@ export class App {
     }
 
     requestAnimationFrame(this.frame);
+    // Background tab: rAF stops, which would freeze this drone for
+    // everyone else. Keep simulating + sending state on a timer instead;
+    // the drone keeps drifting while you're away, as it should in zero-G.
+    window.setInterval(() => {
+      if (document.hidden) this.frame(performance.now(), true);
+    }, 100);
+  }
+
+  private startDrag(item: { id: string; name: string }): void {
+    this.heldSalvage = item;
+    this.multiplayer.grabStart(item.id);
+  }
+
+  private releaseHeld(): void {
+    if (!this.heldSalvage) return;
+    this.multiplayer.release(this.heldSalvage.id);
+    this.heldSalvage = null;
   }
 
   private applyPlayerStates(players: RemotePlayerState[]): void {
@@ -282,7 +328,13 @@ export class App {
     this.gameHud.setPlayers(this.latestPlayers, this.multiplayer.localId);
 
     for (const state of players) {
-      if (state.id === this.multiplayer.localId) continue;
+      if (state.id === this.multiplayer.localId) {
+        this.serverSelf = {
+          position: { x: state.position[0], y: state.position[1], z: state.position[2] },
+          velocity: { x: state.velocity[0], y: state.velocity[1], z: state.velocity[2] },
+        };
+        continue;
+      }
       let drone = this.remoteDrones.get(state.id);
       if (!drone || drone.name !== state.name || drone.color !== state.color) {
         if (drone) this.scene.remove(drone.model);
@@ -296,6 +348,7 @@ export class App {
           targetPosition: new THREE.Vector3(...state.position),
           targetOrientation: new THREE.Quaternion(...state.orientation),
           velocity: new THREE.Vector3(...state.velocity),
+          lastUpdate: performance.now(),
         };
         this.remoteDrones.set(state.id, drone);
       }
@@ -307,6 +360,7 @@ export class App {
         state.orientation[3],
       );
       drone.velocity.set(state.velocity[0], state.velocity[1], state.velocity[2]);
+      drone.lastUpdate = performance.now();
     }
   }
 
@@ -333,8 +387,8 @@ export class App {
     this.camera.updateProjectionMatrix();
   };
 
-  private readonly frame = (now: number): void => {
-    requestAnimationFrame(this.frame);
+  private readonly frame = (now: number, fromTimer = false): void => {
+    if (!fromTimer) requestAnimationFrame(this.frame);
     const frameDt = Math.min((now - this.lastFrameTime) / 1000, 0.1);
     this.lastFrameTime = now;
 
@@ -346,72 +400,71 @@ export class App {
       this.input.consumeMouseDelta();
     }
 
-    // Simulation always runs; input only counts while pointer-locked.
-    this.accumulator += frameDt;
     const intent = locked ? this.input.intent() : NEUTRAL_INTENT;
-    let steps = 0;
-    let strongestEvent = null as ReturnType<typeof stepMovement>;
-    const gravityNodes = [this.gravityNode()];
-    while (this.accumulator >= FIXED_TIMESTEP && steps < 24) {
-      const event = stepMovement(
-        this.player,
-        intent,
-        this.config,
-        this.colliders,
-        FIXED_TIMESTEP,
-        gravityNodes,
-      );
-      if (event && (!strongestEvent || event.impactSpeed > strongestEvent.impactSpeed)) {
-        strongestEvent = event;
-      }
-      // Drone-vs-drone collision: springy bump off other players.
-      if (this.remoteDrones.size > 0) {
-        const bodies = [...this.remoteDrones.entries()].map(([id, drone]) => ({
-          id,
-          position: {
-            x: drone.model.position.x,
-            y: drone.model.position.y,
-            z: drone.model.position.z,
-          },
-          velocity: { x: drone.velocity.x, y: drone.velocity.y, z: drone.velocity.z },
-          radius: 0.35,
-        }));
-        const bump = collideWithDrones(
-          this.player.position,
-          this.player.velocity,
-          this.config.playerRadius,
-          bodies,
-          this.config.droneRestitution,
+    if (this.multiplayer.connected) {
+      // Authoritative: server simulates; we send intent + look orientation
+      // and render the state it broadcasts. Roll is look, applied locally.
+      if (locked && intent.roll !== 0) {
+        applyLocalRotation(
+          this.player,
+          { x: 0, y: 0, z: 1 },
+          intent.roll * this.config.rollSpeed * frameDt,
         );
-        this.player.position = bump.position;
-        this.player.velocity = bump.velocity;
-        for (const impulse of bump.impulses) {
-          this.multiplayer.sendBump(
-            impulse.targetId,
-            [
-              impulse.deltaVelocity.x,
-              impulse.deltaVelocity.y,
-              impulse.deltaVelocity.z,
-            ],
-            impulse.approachSpeed,
-          );
-        }
-        if (
-          bump.event &&
-          (!strongestEvent || bump.event.impactSpeed > strongestEvent.impactSpeed)
-        ) {
-          strongestEvent = bump.event;
-        }
       }
-      this.accumulator -= FIXED_TIMESTEP;
-      steps++;
+      if (this.serverSelf) {
+        const blend = 1 - Math.exp(-18 * frameDt);
+        this.player.position = {
+          x: this.player.position.x + (this.serverSelf.position.x - this.player.position.x) * blend,
+          y: this.player.position.y + (this.serverSelf.position.y - this.player.position.y) * blend,
+          z: this.player.position.z + (this.serverSelf.position.z - this.player.position.z) * blend,
+        };
+        this.player.velocity = this.serverSelf.velocity;
+      }
+      if (now - this.lastStateSendTime > 33) {
+        this.lastStateSendTime = now;
+        const q = this.player.orientation;
+        this.multiplayer.sendInput(
+          {
+            forward: intent.forward,
+            right: intent.right,
+            head: intent.head,
+            braking: intent.braking,
+          },
+          [q.x, q.y, q.z, q.w],
+        );
+      }
+    } else {
+      // Offline fallback: local simulation until a server is reachable.
+      this.accumulator += frameDt;
+      let steps = 0;
+      let strongestEvent = null as ReturnType<typeof stepMovement>;
+      const gravityNodes = [this.gravityNode()];
+      while (this.accumulator >= FIXED_TIMESTEP && steps < 24) {
+        const event = stepMovement(
+          this.player,
+          intent,
+          this.config,
+          this.colliders,
+          FIXED_TIMESTEP,
+          gravityNodes,
+        );
+        if (event && (!strongestEvent || event.impactSpeed > strongestEvent.impactSpeed)) {
+          strongestEvent = event;
+        }
+        this.accumulator -= FIXED_TIMESTEP;
+        steps++;
+      }
+      if (strongestEvent && locked) this.collisionSound.play(strongestEvent);
     }
-    if (strongestEvent && locked) this.collisionSound.play(strongestEvent);
-    if (steps >= 24) this.accumulator = 0;
 
     // Remote drones: smooth toward latest server state.
     const blend = 1 - Math.exp(-10 * frameDt);
     for (const drone of this.remoteDrones.values()) {
+      // Dead reckoning: if their updates stall (paused/hidden tab), keep
+      // the drone drifting on its last velocity instead of freezing it.
+      if (now - drone.lastUpdate > 150) {
+        drone.targetPosition.addScaledVector(drone.velocity, frameDt);
+      }
       drone.model.position.lerp(drone.targetPosition, blend);
       drone.model.quaternion.slerp(drone.targetOrientation, blend);
     }
@@ -425,28 +478,55 @@ export class App {
     });
 
     this.salvageObjects.update(frameDt);
-    const nearest = this.salvageObjects.nearestWithin(this.player.position, 3.2);
+    if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
+      this.heldSalvage = null;
+    }
+    const nearest = this.heldSalvage
+      ? null
+      : this.salvageObjects.nearestWithin(this.player.position, 4.5);
     this.nearestSalvage = nearest ? { id: nearest.id, name: nearest.name } : null;
     this.gameHud.setPrompt(
-      nearest
-        ? `${formatBinding(this.bindings, 'interact')} — retrieve ${nearest.name}`
-        : null,
+      this.heldSalvage
+        ? `Dragging ${this.heldSalvage.name} — tow it into the green DEPOSIT ring in the cargo bay, release to drop`
+        : nearest
+          ? `Hold click — drag ${nearest.name}`
+          : null,
     );
-
-    // Send local state at ~20 Hz.
-    if (now - this.lastStateSendTime > 50) {
-      this.lastStateSendTime = now;
-      const p = this.player;
-      this.multiplayer.sendState(
-        [p.position.x, p.position.y, p.position.z],
-        [p.velocity.x, p.velocity.y, p.velocity.z],
-        [p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w],
-      );
-    }
 
     syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView);
     this.renderer.render(this.scene, this.camera);
     this.hud.update(this.player, this.config, this.camera.aspect);
+    this.hud.updateTrackers(
+      this.player,
+      this.config,
+      this.camera.aspect,
+      [
+        ...(this.heldSalvage
+          ? [
+              {
+                id: -1,
+                name: 'DEPOSIT',
+                color: 0x66bb6a,
+                position: {
+                  x: worldData.depositZone.position[0] ?? 0,
+                  y: worldData.depositZone.position[1] ?? 0,
+                  z: worldData.depositZone.position[2] ?? 0,
+                },
+              },
+            ]
+          : []),
+        ...[...this.remoteDrones.entries()].map(([id, drone]) => ({
+        id,
+        name: drone.name,
+        color: drone.color,
+        position: {
+          x: drone.model.position.x,
+          y: drone.model.position.y,
+          z: drone.model.position.z,
+        },
+        })),
+      ],
+    );
 
     if (now - this.lastReadoutTime > 100) {
       this.lastReadoutTime = now;
@@ -456,4 +536,52 @@ export class App {
       );
     }
   };
+}
+
+
+/** Glowing deposit ring in the cargo bay: tow salvage in here to bank it. */
+function createDepositZone(): THREE.Group {
+  const group = new THREE.Group();
+  const [x = 0, y = 0, z = 0] = worldData.depositZone.position;
+  group.position.set(x, y, z);
+  const radius = worldData.depositZone.radius;
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x66bb6a });
+  for (const rotation of [
+    [0, 0, 0],
+    [Math.PI / 2, 0, 0],
+    [0, Math.PI / 2, 0],
+  ] as const) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 10, 64), ringMaterial);
+    ring.rotation.set(rotation[0], rotation[1], rotation[2]);
+    group.add(ring);
+  }
+  const volume = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 24, 16),
+    new THREE.MeshBasicMaterial({
+      color: 0x66bb6a,
+      transparent: true,
+      opacity: 0.07,
+      depthWrite: false,
+    }),
+  );
+  group.add(volume);
+  const light = new THREE.PointLight(0x66bb6a, 30, 18);
+  group.add(light);
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.font = 'bold 54px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a5d6a7';
+    ctx.fillText('SALVAGE DEPOSIT', 256, 62);
+  }
+  const label = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true }),
+  );
+  label.scale.set(6, 1.1, 1);
+  label.position.y = radius + 0.9;
+  group.add(label);
+  return group;
 }

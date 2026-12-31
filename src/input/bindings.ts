@@ -54,7 +54,7 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   rollLeft: 'Roll left',
   rollRight: 'Roll right',
   brake: 'Brake (hold)',
-  interact: 'Retrieve salvage',
+  interact: 'Grab / release salvage',
   resetPlayer: 'Reset to spawn',
   toggleDebug: 'Show / hide panel',
 };
@@ -251,7 +251,7 @@ export function controlReference(
     { keys: pair('thrustLeft', 'thrustRight'), action: 'Thrust left / right' },
     { keys: pair('rollLeft', 'rollRight'), action: 'Roll left / right' },
     { keys: `${formatBinding(bindings, 'brake')} (hold)`, action: 'Brake — kill velocity, any facing' },
-    { keys: formatBinding(bindings, 'interact'), action: 'Retrieve salvage (when prompted)' },
+    { keys: formatBinding(bindings, 'interact'), action: 'Grab / release salvage (or hold mouse)' },
     { keys: formatBinding(bindings, 'resetPlayer'), action: 'Reset to spawn' },
     { keys: formatBinding(bindings, 'toggleDebug'), action: 'Show / hide tuning + controls panel' },
     { keys: 'Esc', action: 'Release mouse / pause' },

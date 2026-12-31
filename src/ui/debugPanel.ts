@@ -196,6 +196,10 @@ export class DebugPanel {
         <input type="checkbox" id="sound-muted" />
         <span>Mute collision sound</span>
       </label>
+      <label class="debug-checkbox">
+        <input type="checkbox" id="friend-trackers" />
+        <span>Friend tracker markers</span>
+      </label>
       <div class="debug-section-title">Surfaces</div>
       <div class="debug-legend"></div>
       <div class="debug-section-title">Controls — pick a preset, or click a slot to rebind</div>
@@ -262,6 +266,14 @@ export class DebugPanel {
         this.callbacks.onConfigChange();
       });
       this.muteCheckbox = muteCheckbox;
+    }
+    const trackerCheckbox = container.querySelector<HTMLInputElement>('#friend-trackers');
+    if (trackerCheckbox) {
+      trackerCheckbox.checked = this.config.showFriendTrackers;
+      trackerCheckbox.addEventListener('change', () => {
+        this.config.showFriendTrackers = trackerCheckbox.checked;
+        this.callbacks.onConfigChange();
+      });
     }
 
     const presetsContainer = container.querySelector('.debug-presets');

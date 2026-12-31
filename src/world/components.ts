@@ -121,6 +121,12 @@ export class WorldBuilder {
   readonly group = new THREE.Group();
   readonly colliders: Collider[] = [];
 
+  /**
+   * `visuals: false` builds colliders only (no meshes/materials/canvas) —
+   * the authoritative server uses this to simulate the exact same ship.
+   */
+  constructor(private readonly visuals = true) {}
+
   /** Axis-aligned box. Registers an AABB collider unless `solid: false`. */
   box(
     center: Vec3,
@@ -128,6 +134,12 @@ export class WorldBuilder {
     color: number,
     options: { solid?: boolean; accent?: boolean; edges?: boolean; surface?: SurfaceType } = {},
   ): THREE.Mesh {
+    if (!this.visuals) {
+      if (options.solid !== false) {
+        this.colliders.push(aabbFromCenterSize(center, size, options.surface ?? 'panel'));
+      }
+      return new THREE.Mesh();
+    }
     const geometry = new THREE.BoxGeometry(size.x, size.y, size.z);
     const surface = options.surface ?? 'panel';
     const faceMaterial = (w: number, h: number) =>
@@ -175,6 +187,10 @@ export class WorldBuilder {
     accent: number,
     surface: SurfaceType = 'panel',
   ): void {
+    if (!this.visuals) {
+      this.colliders.push({ kind: 'sphere', center, radius, surface });
+      return;
+    }
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 32, 22),
       surface === 'panel'
@@ -349,6 +365,7 @@ export class WorldBuilder {
     const signU = opening.u + side * (halfW + 1.5);
     if (Math.abs(signU) + 1.2 > wallU / 2) return; // no room for a sign
 
+    if (!this.visuals) return;
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(2.4, 1.2),
       signMaterial(identity),
@@ -373,6 +390,7 @@ export class WorldBuilder {
    * (e.g. 'nz' = the wall in the -Z direction, label facing +Z into room).
    */
   label(text: string, position: Vec3, face: FaceId, accent: number, width = 5.5): void {
+    if (!this.visuals) return;
     const frame = FACE_FRAMES[face];
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(width, width * 0.1875),
@@ -504,6 +522,7 @@ export class WorldBuilder {
    * then merged with everything else sharing that material.
    */
   finalize(): void {
+    if (!this.visuals) return;
     const buckets = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[]; lines: boolean }>();
     const addToBucket = (
       material: THREE.Material,
