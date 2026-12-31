@@ -49,6 +49,13 @@ VITE_MULTIPLAYER_URL=wss://your-server.example.com/ws
 socket.) For a quick test without rebuilding, append
 `?server=wss://your-server.example.com/ws` to the page URL.
 
+**Admin portal + alive check** live on the server host, whatever serves
+the client: `GET /health` (alive check, players online), and `/admin`
+(management portal: live players/positions, salvage progress, recent
+chat, reset salvage, kick, broadcast). The portal is disabled until you
+set an `ADMIN_TOKEN` environment variable on the server; the page asks
+for it once and keeps it in your browser's localStorage.
+
 Other scripts:
 
 ```bash
