@@ -126,16 +126,15 @@ describe('zero-gravity movement', () => {
     expect(playerBasis(player).head.y).toBeCloseTo(-1, 4);
   });
 
-  it('collision stops motion into a wall but preserves sliding', () => {
+  it('collision bounces off a metal wall, sliding mostly preserved', () => {
     const player = createPlayerState();
     player.position = vec3(0, 0, 0);
     player.velocity = vec3(2, 0, -6); // drifting toward a wall at z = -2
     const wall = aabbFromCenterSize(vec3(0, 0, -2.3), vec3(10, 10, 0.6));
     run(player, {}, 1, [wall]);
     expect(player.position.z).toBeGreaterThanOrEqual(-2 + config.playerRadius - 1e-9);
-    expect(player.velocity.z).toBeCloseTo(0, 9); // into-wall component removed
-    expect(player.velocity.x).toBeCloseTo(2, 9); // tangential component kept
-    expect(player.position.x).toBeCloseTo(2, 5); // slid along the wall
+    expect(player.velocity.z).toBeCloseTo(6 * config.panelRestitution, 5); // metal bounce
+    expect(player.velocity.x).toBeCloseTo(2 * 0.92, 9); // tangential, slight scrape loss
   });
 
   it('sphere obstacles push the player out', () => {
@@ -150,7 +149,7 @@ describe('zero-gravity movement', () => {
       player.position.z - -3,
     );
     expect(dist).toBeGreaterThanOrEqual(1 + config.playerRadius - 1e-9);
-    expect(player.velocity.z).toBeCloseTo(0, 9);
+    expect(player.velocity.z).toBeCloseTo(5 * config.panelRestitution, 5);
   });
 });
 

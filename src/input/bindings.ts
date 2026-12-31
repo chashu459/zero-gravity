@@ -24,6 +24,7 @@ export type InputAction =
   | 'rollRight'
   | 'brake'
   | 'interact'
+  | 'lookBack'
   | 'toggleDebug'
   | 'resetPlayer';
 
@@ -40,6 +41,7 @@ export const INPUT_ACTIONS: readonly InputAction[] = [
   'rollRight',
   'brake',
   'interact',
+  'lookBack',
   'resetPlayer',
   'toggleDebug',
 ];
@@ -55,6 +57,7 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   rollRight: 'Roll right',
   brake: 'Brake (hold)',
   interact: 'Grab / release salvage',
+  lookBack: 'Look back (hold)',
   resetPlayer: 'Reset to spawn',
   toggleDebug: 'Show / hide panel',
 };
@@ -92,6 +95,7 @@ export const SHIFT_FORWARD_PRESET: BindingPreset = {
     rollRight: ['KeyE'],
     brake: ['Space'],
     interact: ['KeyF'],
+    lookBack: ['KeyV'],
     toggleDebug: ['Backquote'],
     resetPlayer: ['KeyR'],
   },
@@ -117,6 +121,7 @@ export const W_FORWARD_PRESET: BindingPreset = {
     rollRight: ['KeyE'],
     brake: ['ShiftLeft', 'ShiftRight'],
     interact: ['KeyF'],
+    lookBack: ['KeyV'],
     toggleDebug: ['Backquote'],
     resetPlayer: ['KeyR'],
   },
@@ -250,8 +255,9 @@ export function controlReference(
     { keys: pair('thrustHead', 'thrustFeet'), action: 'Thrust toward head / feet' },
     { keys: pair('thrustLeft', 'thrustRight'), action: 'Thrust left / right' },
     { keys: pair('rollLeft', 'rollRight'), action: 'Roll left / right' },
-    { keys: `${formatBinding(bindings, 'brake')} (hold)`, action: 'Brake — kill velocity, any facing' },
+    { keys: `${formatBinding(bindings, 'brake')} (hold)`, action: 'Brake — kill your own momentum (gravity still pulls)' },
     { keys: formatBinding(bindings, 'interact'), action: 'Grab / release salvage (or hold mouse)' },
+    { keys: `${formatBinding(bindings, 'lookBack')} (hold)`, action: 'Look back (rear view)' },
     { keys: formatBinding(bindings, 'resetPlayer'), action: 'Reset to spawn' },
     { keys: formatBinding(bindings, 'toggleDebug'), action: 'Show / hide tuning + controls panel' },
     { keys: 'Esc', action: 'Release mouse / pause' },

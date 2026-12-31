@@ -30,12 +30,17 @@ function collide(
 }
 
 describe('surface responses', () => {
-  it('panel: inelastic slide (baseline)', () => {
+  it('panel: metal-on-metal bounce with scrape loss', () => {
     const { player, event } = collide('panel', { x: 2, y: 0, z: -6 });
-    expect(player.velocity.z).toBeCloseTo(0, 9);
-    expect(player.velocity.x).toBeCloseTo(2, 9);
+    expect(player.velocity.z).toBeCloseTo(6 * config.panelRestitution, 5);
+    expect(player.velocity.x).toBeCloseTo(2 * 0.92, 9);
     expect(event?.surface).toBe('panel');
     expect(event?.impactSpeed).toBeCloseTo(6, 5);
+  });
+
+  it('panel: gentle contact settles instead of jittering', () => {
+    const { player } = collide('panel', { x: 0, y: 0, z: -0.3 }, 8);
+    expect(player.velocity.z).toBeCloseTo(0, 9);
   });
 
   it('bouncy: reflects into-surface speed scaled by restitution', () => {

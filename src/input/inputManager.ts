@@ -61,7 +61,7 @@ export class InputManager {
     result?.catch(() => undefined);
   }
 
-  private isActionDown(action: InputAction): boolean {
+  isActionDown(action: InputAction): boolean {
     return this.bindings[action].some((code) => this.pressedCodes.has(code));
   }
 

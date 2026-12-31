@@ -189,6 +189,7 @@ function sanitizeConfig(raw) {
     brakeStrength: clamp(raw.brakeStrength, 0.5, 60, d.brakeStrength),
     rollSpeed: clamp(raw.rollSpeed, 0.1, 6, d.rollSpeed),
     bounceRestitution: clamp(raw.bounceRestitution, 0, 1.5, d.bounceRestitution),
+    panelRestitution: clamp(raw.panelRestitution, 0, 1.5, d.panelRestitution),
     boostSpeed: clamp(raw.boostSpeed, 0, 30, d.boostSpeed),
     gravityStrength: clamp(raw.gravityStrength, 0, 400, d.gravityStrength),
     gravityRadius: clamp(raw.gravityRadius, 0, 40, d.gravityRadius),
@@ -595,8 +596,18 @@ setInterval(() => {
       holder.state.position.y + basis.forward.y * 2.6,
       holder.state.position.z + basis.forward.z * 2.6,
     ];
-    item.velocity = target.map((v, axis) => (v - item.position[axis]) / TICK_DT);
-    item.position = target;
+    // Spring-damper tow: item lags and swings behind your aim instead of
+    // being rigidly glued 2.6 m ahead. Underdamped on purpose.
+    const SPRING_K = 16;
+    const DAMPING = 5.5;
+    for (let axis = 0; axis < 3; axis++) {
+      const accel =
+        SPRING_K * (target[axis] - item.position[axis]) - DAMPING * item.velocity[axis];
+      item.velocity[axis] += accel * TICK_DT;
+    }
+    const speed = Math.hypot(...item.velocity);
+    if (speed > 18) item.velocity = item.velocity.map((v) => (v / speed) * 18);
+    item.position = item.position.map((v, axis) => v + item.velocity[axis] * TICK_DT);
     checkDeposit(item, holder.name);
   }
 

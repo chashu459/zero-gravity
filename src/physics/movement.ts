@@ -126,6 +126,7 @@ export function stepMovement(
   state.position = add(state.position, scale(state.velocity, dt));
   const resolved = resolveCollisions(state.position, state.velocity, config.playerRadius, colliders, {
     bounceRestitution: config.bounceRestitution,
+    panelRestitution: config.panelRestitution,
     boostSpeed: config.boostSpeed,
     dt,
   });

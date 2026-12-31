@@ -91,6 +91,16 @@ export class SalvageObjects {
     visual.target.copy(visual.group.position);
   }
 
+  heldItems(): { id: string; heldBy: number; position: THREE.Vector3 }[] {
+    const held: { id: string; heldBy: number; position: THREE.Vector3 }[] = [];
+    for (const [id, visual] of this.visuals) {
+      if (!visual.collected && visual.heldBy !== null) {
+        held.push({ id, heldBy: visual.heldBy, position: visual.group.position });
+      }
+    }
+    return held;
+  }
+
   isCollected(id: string): boolean {
     return this.visuals.get(id)?.collected ?? true;
   }

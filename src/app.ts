@@ -89,6 +89,7 @@ export class App {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly rearCamera: THREE.PerspectiveCamera;
   private readonly colliders: ReturnType<typeof buildScene>['colliders'];
   private readonly gravityNodeGroup: THREE.Group;
   private readonly config: MovementConfig;
@@ -108,6 +109,7 @@ export class App {
   /** Latest authoritative self state from the server (render target). */
   private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
   private stunnedUntil = 0;
+  private readonly tractorBeams = new Map<string, THREE.Group>();
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
@@ -130,6 +132,7 @@ export class App {
     this.colliders = built.colliders;
     this.gravityNodeGroup = built.gravityNodeGroup;
     this.camera = createFirstPersonCamera(this.config.fieldOfView);
+    this.rearCamera = createFirstPersonCamera(90);
 
     this.salvageObjects = new SalvageObjects(worldData.salvage);
     this.scene.add(this.salvageObjects.group);
@@ -321,6 +324,59 @@ export class App {
     this.heldSalvage = null;
   }
 
+  /** Repo-style tractor beam: glowing cone + light from holder to item. */
+  private updateTractorBeams(): void {
+    const held = this.salvageObjects.heldItems();
+    const seen = new Set<string>();
+    for (const item of held) {
+      seen.add(item.id);
+      let beam = this.tractorBeams.get(item.id);
+      if (!beam) {
+        beam = new THREE.Group();
+        const cone = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.05, 1, 20, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0x7fd8ff,
+            transparent: true,
+            opacity: 0.16,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          }),
+        );
+        cone.name = 'beam-cone';
+        beam.add(cone);
+        const light = new THREE.PointLight(0x7fd8ff, 14, 7);
+        light.name = 'beam-light';
+        beam.add(light);
+        this.scene.add(beam);
+        this.tractorBeams.set(item.id, beam);
+      }
+      const holderPos =
+        item.heldBy === this.multiplayer.localId
+          ? new THREE.Vector3(this.player.position.x, this.player.position.y, this.player.position.z)
+          : this.remoteDrones.get(item.heldBy)?.model.position.clone();
+      if (!holderPos) continue;
+      const cone = beam.getObjectByName('beam-cone') as THREE.Mesh;
+      const light = beam.getObjectByName('beam-light') as THREE.PointLight;
+      const direction = item.position.clone().sub(holderPos);
+      const length = Math.max(direction.length(), 0.001);
+      cone.position.copy(holderPos).addScaledVector(direction, 0.5);
+      cone.scale.set(1, length, 1);
+      cone.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        direction.normalize(),
+      );
+      light.position.copy(item.position);
+    }
+    for (const [id, beam] of this.tractorBeams) {
+      if (!seen.has(id)) {
+        this.scene.remove(beam);
+        this.tractorBeams.delete(id);
+      }
+    }
+  }
+
   private applyPlayerStates(players: RemotePlayerState[]): void {
     // Merge: full list from 'players', single entry from 'playerJoined'.
     if (players.length === 1 && this.latestPlayers.length > 1) {
@@ -486,6 +542,7 @@ export class App {
     });
 
     this.salvageObjects.update(frameDt);
+    this.updateTractorBeams();
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
       this.heldSalvage = null;
     }
@@ -503,8 +560,34 @@ export class App {
 
     const banner = document.querySelector('#stunned-banner');
     if (banner) banner.classList.toggle('hidden', performance.now() >= this.stunnedUntil);
-    syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView);
+    const lookingBack = locked && this.input.isActionDown('lookBack');
+    syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView, lookingBack);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     this.renderer.render(this.scene, this.camera);
+
+    // Rear PiP mirror (swaps to forward view while holding look-back).
+    const pip = document.querySelector<HTMLElement>('#rear-pip');
+    const showPip = this.config.showRearCamera;
+    if (pip) {
+      pip.classList.toggle('hidden', !showPip);
+      const label = pip.querySelector('#rear-pip-label');
+      if (label) label.textContent = lookingBack ? 'FORWARD' : 'REAR';
+    }
+    if (showPip) {
+      const pipWidth = Math.min(320, window.innerWidth * 0.34);
+      const pipHeight = pipWidth * (9 / 16);
+      const pipX = window.innerWidth - pipWidth - 16;
+      const pipY = 16;
+      syncCameraToPlayer(this.rearCamera, this.player, 90, !lookingBack);
+      this.rearCamera.aspect = pipWidth / pipHeight;
+      this.rearCamera.updateProjectionMatrix();
+      this.renderer.setScissorTest(true);
+      this.renderer.setScissor(pipX, pipY, pipWidth, pipHeight);
+      this.renderer.setViewport(pipX, pipY, pipWidth, pipHeight);
+      this.renderer.render(this.scene, this.rearCamera);
+      this.renderer.setScissorTest(false);
+    }
     this.hud.update(this.player, this.config, this.camera.aspect);
     this.hud.updateTrackers(
       this.player,

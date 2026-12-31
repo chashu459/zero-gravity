@@ -22,14 +22,18 @@ export function createFirstPersonCamera(fieldOfViewDeg: number): THREE.Perspecti
   return camera;
 }
 
+const FLIP_Y = new THREE.Quaternion(0, 1, 0, 0); // 180° about head axis
+
 export function syncCameraToPlayer(
   camera: THREE.PerspectiveCamera,
   player: PlayerState,
   fieldOfViewDeg: number,
+  flipped = false,
 ): void {
   camera.position.set(player.position.x, player.position.y, player.position.z);
   const q = player.orientation;
   camera.quaternion.set(q.x, q.y, q.z, q.w);
+  if (flipped) camera.quaternion.multiply(FLIP_Y);
   if (camera.fov !== fieldOfViewDeg) {
     camera.fov = fieldOfViewDeg;
     camera.updateProjectionMatrix();

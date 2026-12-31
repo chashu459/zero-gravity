@@ -34,6 +34,7 @@ interface SliderSpec {
     | 'fieldOfView'
     | 'playerRadius'
     | 'bounceRestitution'
+    | 'panelRestitution'
     | 'boostSpeed'
     | 'soundVolume'
     | 'gravityStrength'
@@ -98,6 +99,14 @@ const SLIDERS: readonly SliderSpec[] = [
   {
     key: 'bounceRestitution',
     label: 'Bouncy restitution',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: (v) => v.toFixed(2),
+  },
+  {
+    key: 'panelRestitution',
+    label: 'Wall (metal) restitution',
     min: 0,
     max: 1,
     step: 0.01,
@@ -200,6 +209,10 @@ export class DebugPanel {
         <input type="checkbox" id="friend-trackers" />
         <span>Friend tracker markers</span>
       </label>
+      <label class="debug-checkbox">
+        <input type="checkbox" id="rear-camera" />
+        <span>Rear camera PiP</span>
+      </label>
       <div class="debug-section-title">Surfaces</div>
       <div class="debug-legend"></div>
       <div class="debug-section-title">Controls — pick a preset, or click a slot to rebind</div>
@@ -276,6 +289,14 @@ export class DebugPanel {
       });
     }
 
+    const rearCheckbox = container.querySelector<HTMLInputElement>('#rear-camera');
+    if (rearCheckbox) {
+      rearCheckbox.checked = this.config.showRearCamera;
+      rearCheckbox.addEventListener('change', () => {
+        this.config.showRearCamera = rearCheckbox.checked;
+        this.callbacks.onConfigChange();
+      });
+    }
     const presetsContainer = container.querySelector('.debug-presets');
     if (!presetsContainer) throw new Error('Debug presets container missing');
     for (const preset of BINDING_PRESETS) {

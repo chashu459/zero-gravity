@@ -63,6 +63,8 @@ export interface CollisionEvent {
 export interface CollisionOptions {
   /** Bouncy-surface restitution, 0..1 (fraction of impact speed reflected). */
   bounceRestitution: number;
+  /** Panel (hull metal) restitution: metal-on-metal clang bounce. */
+  panelRestitution: number;
   /** Boost-pad launch speed away from the surface, m/s. */
   boostSpeed: number;
   /** Timestep, for padded-surface sliding friction. */
@@ -71,6 +73,7 @@ export interface CollisionOptions {
 
 export const DEFAULT_COLLISION_OPTIONS: CollisionOptions = {
   bounceRestitution: 0.72,
+  panelRestitution: 0.45,
   boostSpeed: 9,
   dt: 1 / 120,
 };
@@ -127,8 +130,18 @@ function applySurfaceResponse(
         impactSpeed: Math.max(impactSpeed, options.boostSpeed),
       };
     case 'panel':
-    default:
+    default: {
+      // Hull metal: springy clang, slight tangential scrape loss on hard
+      // hits, gentle contacts settle so you can still rest against a wall.
+      if (impactSpeed > 0.4) {
+        const scraped = scale(tangential, 0.92);
+        return {
+          velocity: add(scraped, scale(normal, impactSpeed * options.panelRestitution)),
+          impactSpeed,
+        };
+      }
       return { velocity: normalSpeed < 0 ? tangential : velocity, impactSpeed };
+    }
   }
 }
 

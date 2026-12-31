@@ -31,6 +31,7 @@ export interface MovementConfig {
   playerRadius: number;
   /** Bouncy-surface restitution, 0..1 (fraction of impact speed reflected). */
   bounceRestitution: number;
+  panelRestitution: number;
   /** Boost-pad launch speed away from the pad, m/s. */
   boostSpeed: number;
   /** Collision sound volume, 0..1. */
@@ -38,6 +39,7 @@ export interface MovementConfig {
   /** Collision sound mute. */
   soundMuted: boolean;
   showFriendTrackers: boolean;
+  showRearCamera: boolean;
   /** Drone-knock approach speed (m/s) that stuns the victim. */
   stunThreshold: number;
   /** Stun seconds per m/s of approach above threshold (plus base). */
@@ -60,10 +62,12 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   fieldOfView: 75,
   playerRadius: 0.35,
   bounceRestitution: 0.72,
+  panelRestitution: 0.45,
   boostSpeed: 9,
   soundVolume: 0.8,
   soundMuted: false,
   showFriendTrackers: true,
+  showRearCamera: true,
   stunThreshold: 2.5,
   stunDurationScale: 0.18,
   gravityStrength: 90,
@@ -108,6 +112,8 @@ export function loadMovementConfig(): MovementConfig {
     if (typeof parsed.soundMuted === 'boolean') config.soundMuted = parsed.soundMuted;
     if (typeof parsed.showFriendTrackers === 'boolean')
       config.showFriendTrackers = parsed.showFriendTrackers;
+    if (typeof parsed.showRearCamera === 'boolean')
+      config.showRearCamera = parsed.showRearCamera;
     if (typeof parsed.stunThreshold === 'number') config.stunThreshold = parsed.stunThreshold;
     if (typeof parsed.stunDurationScale === 'number')
       config.stunDurationScale = parsed.stunDurationScale;
