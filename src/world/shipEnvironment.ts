@@ -116,7 +116,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(30, 20, -4),
     size: vec3(8, 8, 8),
-    openings: [{ face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   // Engineering: the artificial gravity node room. The node itself is
   // added in buildScene (animated); its collider is registered there too.
@@ -157,7 +160,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(-44.5, -3, 4),
     size: vec3(9, 9, 9),
-    openings: [{ face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   b.sphere(vec3(-44.5, -3, 4), 2.4, STRUCTURE_COLOR, DIRECTIONS.nx.accent);
   // Branch along −Z.
@@ -225,7 +231,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(-4, 30, 20),
     size: vec3(8, 8, 8),
-    openings: [{ face: 'nz', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'nz', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   b.box(vec3(-4, 30, 20), vec3(5, 0.7, 0.7), STRUCTURE_COLOR);
 
@@ -302,7 +311,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(20.5, -4, 32.5),
     size: vec3(8, 8, 8),
-    openings: [{ face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'pz', u: 0, v: 0, width: 4, height: 4 },
+    ],
   });
   b.sphere(vec3(20.5, -4, 32.5), 1.9, STRUCTURE_COLOR, DIRECTIONS.px.accent);
 
@@ -322,10 +334,73 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(-3, 4, -33),
     size: vec3(8, 8, 8),
-    openings: [{ face: 'pz', u: 0, v: 0, width: 3, height: 3 }],
+    openings: [
+      { face: 'pz', u: 0, v: 0, width: 3, height: 3 },
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   b.frameGate(vec3(-3, 4, -33), 2, 4.5, DIRECTIONS.nz.accent);
   b.box(vec3(-5.5, 6.5, -35), vec3(1.8, 1.8, 1.8), DARK_STRUCTURE_COLOR);
+
+  // ------------------------------------------------------------------
+  // Outer sections (map expansion): each extends a former dead end.
+  // ------------------------------------------------------------------
+  // Reactor Annex, beyond engineering (+X).
+  b.tunnel({ axis: 0, center: vec3(37.5, 20, -4), length: 7, width: 3.5, height: 3.5, identity: DIRECTIONS.px });
+  b.room({
+    center: vec3(45.5, 20, -4),
+    size: vec3(9, 9, 9),
+    openings: [{ face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.sphere(vec3(45.5, 20, -4), 2.0, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
+  b.pad(vec3(49.92, 20, -4), vec3(0.35, 6, 6), 'boost');
+  b.label('REACTOR ANNEX', vec3(45.5, 23.9, -8.4), 'nz', DIRECTIONS.px.accent);
+
+  // Life Support, beyond crew far room (−Y).
+  b.tunnel({ axis: 1, center: vec3(-44.5, -11, 4), length: 7, width: 3.5, height: 3.5, identity: DIRECTIONS.ny });
+  b.room({
+    center: vec3(-44.5, -18.5, 4),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.box(vec3(-44.5, -18.5, 4), vec3(0.8, 0.8, 6), STRUCTURE_COLOR);
+  b.sphere(vec3(-47, -16, 6), 1.2, STRUCTURE_COLOR, DIRECTIONS.ny.accent, 'padded');
+  b.label('LIFE SUPPORT', vec3(-44.5, -15.1, -0.1), 'nz', DIRECTIONS.ny.accent);
+
+  // Comms, beyond observation branch (+Y).
+  b.tunnel({ axis: 1, center: vec3(-4, 37.5, 20), length: 7, width: 3.5, height: 3.5, identity: DIRECTIONS.py });
+  b.room({
+    center: vec3(-4, 45.5, 20),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.frameGate(vec3(-4, 45.5, 20), 1, 5, DIRECTIONS.py.accent);
+  b.box(vec3(-6, 48, 22), vec3(2, 2, 2), DARK_STRUCTURE_COLOR);
+  b.label('COMMS', vec3(-4, 48.9, 15.9), 'nz', DIRECTIONS.py.accent);
+
+  // Hangar, beyond spine branch (+Z): the big outer room.
+  b.tunnel({ axis: 2, center: vec3(20.5, -4, 39.5), length: 6, width: 4, height: 4, identity: DIRECTIONS.pz });
+  b.room({
+    center: vec3(20.5, -4, 48.5),
+    size: vec3(12, 12, 12),
+    openings: [{ face: 'nz', u: 0, v: 0, width: 4, height: 4 }],
+  });
+  b.box(vec3(20.5, -4, 48.5), vec3(8, 0.8, 0.8), STRUCTURE_COLOR);
+  b.box(vec3(20.5, -4, 48.5), vec3(0.8, 8, 0.8), STRUCTURE_COLOR);
+  b.sphere(vec3(16, 0, 52), 1.6, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
+  b.pad(vec3(20.5, -9.92, 48.5), vec3(7, 0.35, 7), 'boost');
+  b.label('HANGAR', vec3(20.5, 1.4, 42.4), 'nz', DIRECTIONS.pz.accent, 6);
+
+  // Airlock, beyond docking (−X).
+  b.tunnel({ axis: 0, center: vec3(-10.5, 4, -33), length: 7, width: 3.5, height: 3.5, identity: DIRECTIONS.nx });
+  b.room({
+    center: vec3(-18, 4, -33),
+    size: vec3(8, 8, 8),
+    openings: [{ face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 }],
+  });
+  b.frameGate(vec3(-18, 4, -33), 0, 4.5, DIRECTIONS.nx.accent);
+  b.pad(vec3(-21.92, 4, -33), vec3(0.35, 5, 5), 'padded');
+  b.label('AIRLOCK', vec3(-18, 7.4, -36.9), 'nz', DIRECTIONS.nx.accent);
 
   // ------------------------------------------------------------------
   // Ship dressing: section labels, cargo, damaged passage.
@@ -392,6 +467,8 @@ export function buildScene(): BuiltScene {
     [4, -27.5, -3], // -Y chamber
     [3, -4, 32.5], // +Z chamber
     [-3, 4, -33], // -Z end chamber
+    [20.5, -4, 48.5], // hangar
+    [45.5, 20, -4], // reactor annex
   ];
   for (const [x, y, z] of lightPositions) {
     const light = new THREE.PointLight(0xfff2e0, 380, 42, 2);
