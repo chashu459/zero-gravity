@@ -132,6 +132,12 @@ export class SalvageObjects {
     return best;
   }
 
+  /** Offline fallback: tow target set locally (server normally owns it). */
+  setLocalTarget(id: string, position: Vec3): void {
+    const visual = this.visuals.get(id);
+    if (visual) visual.target.set(position.x, position.y, position.z);
+  }
+
   positionOf(id: string): Vec3 | null {
     const visual = this.visuals.get(id);
     if (!visual) return null;

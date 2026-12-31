@@ -54,6 +54,7 @@ import {
   type PlayerState,
 } from './player/playerState';
 import type { Vec3 } from './core/vec3';
+import { orientationBasis } from './core/quaternion';
 import { DebugPanel } from './ui/debugPanel';
 import { GameHud } from './ui/gameHud';
 import { Hud } from './ui/hud';
@@ -106,6 +107,7 @@ export class App {
   private latestPlayers: RemotePlayerState[] = [];
   private nearestSalvage: { id: string; name: string } | null = null;
   private heldSalvage: { id: string; name: string } | null = null;
+  private heldByMouse = false;
   /** Latest authoritative self state from the server (render target). */
   private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
   private stunnedUntil = 0;
@@ -201,7 +203,7 @@ export class App {
       },
       onInteract: () => {
         if (this.heldSalvage) this.releaseHeld();
-        else if (this.nearestSalvage) this.startDrag(this.nearestSalvage);
+        else if (this.nearestSalvage) this.startDrag(this.nearestSalvage, false);
       },
       onPointerLockChange: (locked) => {
         this.hud.setPointerLocked(locked);
@@ -211,12 +213,13 @@ export class App {
 
     // Click-and-drag salvage: hold mouse to tow the item in front of the
     // drone (it follows your aim), release to drop/throw it.
-    this.renderer.domElement.addEventListener('mousedown', (event) => {
+    window.addEventListener('mousedown', (event) => {
       if (event.button !== 0 || !document.pointerLockElement) return;
-      if (!this.heldSalvage && this.nearestSalvage) this.startDrag(this.nearestSalvage);
+      if (!this.heldSalvage && this.nearestSalvage) this.startDrag(this.nearestSalvage, true);
     });
     window.addEventListener('mouseup', (event) => {
-      if (event.button === 0 && this.heldSalvage) this.releaseHeld();
+      // Only a mouse-drag releases on mouseup; F-toggle stays held.
+      if (event.button === 0 && this.heldSalvage && this.heldByMouse) this.releaseHeld();
     });
 
     // Enter opens chat (and releases the mouse so you can type).
@@ -317,8 +320,9 @@ export class App {
     }, 100);
   }
 
-  private startDrag(item: { id: string; name: string }): void {
+  private startDrag(item: { id: string; name: string }, byMouse: boolean): void {
     this.heldSalvage = item;
+    this.heldByMouse = byMouse;
     this.multiplayer.grabStart(item.id);
   }
 
@@ -566,6 +570,14 @@ export class App {
       }
     });
 
+    if (this.heldSalvage && !this.multiplayer.connected) {
+      const basis = orientationBasis(this.player.orientation);
+      this.salvageObjects.setLocalTarget(this.heldSalvage.id, {
+        x: this.player.position.x + basis.forward.x * 2.6,
+        y: this.player.position.y + basis.forward.y * 2.6,
+        z: this.player.position.z + basis.forward.z * 2.6,
+      });
+    }
     this.salvageObjects.update(frameDt);
     this.updateTractorBeams();
     this.updateDroneHighlights();
@@ -574,7 +586,7 @@ export class App {
     }
     const nearest = this.heldSalvage
       ? null
-      : this.salvageObjects.nearestWithin(this.player.position, 4.5);
+      : this.salvageObjects.nearestWithin(this.player.position, 5.5);
     this.nearestSalvage = nearest ? { id: nearest.id, name: nearest.name } : null;
     this.gameHud.setPrompt(
       this.heldSalvage
