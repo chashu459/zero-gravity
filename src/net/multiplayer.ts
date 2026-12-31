@@ -47,8 +47,13 @@ export class MultiplayerClient {
   ) {}
 
   connect(): void {
+    // Split hosting (e.g. client on Vercel, server on Fly.io): set
+    // VITE_MULTIPLAYER_URL=wss://your-server.example.com/ws at build time.
+    // A ?server=wss://... query param overrides it for quick tests.
+    const override = new URLSearchParams(window.location.search).get('server');
+    const configured = import.meta.env['VITE_MULTIPLAYER_URL'] as string | undefined;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${protocol}//${window.location.host}/ws`;
+    const url = override ?? configured ?? `${protocol}//${window.location.host}/ws`;
     try {
       this.socket = new WebSocket(url);
     } catch {
