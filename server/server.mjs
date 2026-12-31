@@ -119,8 +119,18 @@ function stepSalvage(dt) {
       item.velocity[1] += (dy / dist) * accel * dt;
       item.velocity[2] += (dz / dist) * accel * dt;
     }
+    // Home-room bounds keep unheld items from drifting through walls,
+    // but only bounce an item crossing out from inside. An item dragged
+    // out and released outside its home room stays out — clamping it
+    // back would slingshot it to the room edge.
+    const wasInside = [0, 1, 2].every(
+      (axis) =>
+        item.position[axis] >= item.bounds[0][axis] &&
+        item.position[axis] <= item.bounds[1][axis],
+    );
     for (let axis = 0; axis < 3; axis++) {
       item.position[axis] += item.velocity[axis] * dt;
+      if (!wasInside) continue;
       const [min, max] = [item.bounds[0][axis], item.bounds[1][axis]];
       if (item.position[axis] < min) {
         item.position[axis] = min;
