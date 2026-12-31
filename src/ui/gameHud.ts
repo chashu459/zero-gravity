@@ -66,7 +66,7 @@ export class GameHud {
   setStatus(connected: boolean): void {
     this.statusEl.textContent = connected
       ? 'Connected — Enter to chat'
-      : 'Offline (single-player) — start the server for multiplayer';
+      : 'Offline (single-player) — reconnecting; a free-tier server may be waking up';
     this.statusEl.classList.toggle('offline', !connected);
   }
 

@@ -1,0 +1,15 @@
+# Render blueprint for the multiplayer server (free tier).
+# Render dashboard -> New -> Blueprint -> pick this repo.
+# Then set VITE_MULTIPLAYER_URL=wss://<service>.onrender.com/ws on Vercel.
+# Free tier note: spins down after ~15 min idle; first connection after
+# that waits for wake-up, and sleep disconnects everyone (clients
+# auto-reconnect).
+services:
+  - type: web
+    name: zero-gravity-salvage
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/server.mjs
+    healthCheckPath: /health

@@ -138,6 +138,11 @@ const MIME = {
 
 const httpServer = createServer(async (req, res) => {
   const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+  if (urlPath === '/health') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(`ok ${players.size} online`);
+    return;
+  }
   const relative = urlPath === '/' ? 'index.html' : urlPath.slice(1);
   const filePath = normalize(join(DIST_DIR, relative));
   if (!filePath.startsWith(DIST_DIR)) {

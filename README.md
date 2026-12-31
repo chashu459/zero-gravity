@@ -35,9 +35,11 @@ automatically. Other players on your LAN can join via your machine's IP
 
 **Split hosting (e.g. client on Vercel):** Vercel can't run the
 multiplayer server (long-lived WebSocket process, in-memory state), so
-host `server/server.mjs` somewhere persistent — Fly.io (`fly.toml` +
-`Dockerfile` included, `fly deploy`), Render, Railway, or any VPS/home
-server with a public HTTPS endpoint. Then set the client's build env:
+host `server/server.mjs` somewhere persistent — Render (free tier
+works; `render.yaml` blueprint included — dashboard → New → Blueprint →
+this repo; note it sleeps after ~15 min idle and wakes on first
+connection), Fly.io (`fly.toml` + `Dockerfile`, `fly deploy`), Railway,
+or any VPS/home server with a public HTTPS endpoint. Then set the client's build env:
 
 ```
 VITE_MULTIPLAYER_URL=wss://your-server.example.com/ws
