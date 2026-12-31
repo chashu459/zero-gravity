@@ -109,7 +109,6 @@ export class App {
   /** Latest authoritative self state from the server (render target). */
   private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
   private stunnedUntil = 0;
-  private cameraFlipped = false;
   private lookBackWasDown = false;
   private readonly tractorBeams = new Map<string, THREE.Group>();
 
@@ -567,10 +566,12 @@ export class App {
     if (banner) banner.classList.toggle('hidden', performance.now() >= this.stunnedUntil);
     const lookBackDown = locked && this.input.isActionDown('lookBack');
     if (lookBackDown && !this.lookBackWasDown) {
-      this.cameraFlipped = !this.cameraFlipped;
+      // Flip around: rotate the drone 180° about its head axis. View,
+      // thrust, and mouse all continue from the new facing.
+      applyLocalRotation(this.player, { x: 0, y: 1, z: 0 }, Math.PI);
     }
     this.lookBackWasDown = lookBackDown;
-    const lookingBack = this.cameraFlipped;
+    const lookingBack = false;
     syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView, lookingBack);
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
