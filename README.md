@@ -194,7 +194,9 @@ tests/         unit tests: movement, quaternion, bindings, surfaces, gravity
 **Networking model.** Each client simulates its own drone and sends
 position/velocity/orientation at ~20 Hz; the server relays everyone's
 state, and clients interpolate remote drones toward the latest state.
-The server owns shared world state: salvage objects are simulated there
+Drones collide with each other: sphere-vs-sphere, springy bounce
+(restitution tunable in the panel, default 0.85) with the usual
+collision sound. The server owns shared world state: salvage objects are simulated there
 (drift, gravity-node pull, bounce inside their home room) and grabs are
 validated against the player's last known position. Chat is relayed
 with name/colour. No prediction/rollback — at LAN/localhost latency,

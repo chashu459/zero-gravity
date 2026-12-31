@@ -45,6 +45,7 @@ import {
   type RemotePlayerState,
 } from './net/multiplayer';
 import { gravityStrengthAt, type GravityNode } from './physics/gravity';
+import { collideWithDrones } from './physics/droneCollision';
 import { NEUTRAL_INTENT, stepMovement } from './physics/movement';
 import {
   applyMouseLook,
@@ -66,6 +67,7 @@ interface RemoteDrone {
   color: number;
   targetPosition: THREE.Vector3;
   targetOrientation: THREE.Quaternion;
+  velocity: THREE.Vector3;
 }
 
 const NAME_STORAGE_KEY = 'zero-gravity-salvage:player-name';
@@ -282,6 +284,7 @@ export class App {
           color: state.color,
           targetPosition: new THREE.Vector3(...state.position),
           targetOrientation: new THREE.Quaternion(...state.orientation),
+          velocity: new THREE.Vector3(...state.velocity),
         };
         this.remoteDrones.set(state.id, drone);
       }
@@ -292,6 +295,7 @@ export class App {
         state.orientation[2],
         state.orientation[3],
       );
+      drone.velocity.set(state.velocity[0], state.velocity[1], state.velocity[2]);
     }
   }
 
@@ -348,6 +352,33 @@ export class App {
       );
       if (event && (!strongestEvent || event.impactSpeed > strongestEvent.impactSpeed)) {
         strongestEvent = event;
+      }
+      // Drone-vs-drone collision: springy bump off other players.
+      if (this.remoteDrones.size > 0) {
+        const bodies = [...this.remoteDrones.values()].map((drone) => ({
+          position: {
+            x: drone.model.position.x,
+            y: drone.model.position.y,
+            z: drone.model.position.z,
+          },
+          velocity: { x: drone.velocity.x, y: drone.velocity.y, z: drone.velocity.z },
+          radius: 0.35,
+        }));
+        const bump = collideWithDrones(
+          this.player.position,
+          this.player.velocity,
+          this.config.playerRadius,
+          bodies,
+          this.config.droneRestitution,
+        );
+        this.player.position = bump.position;
+        this.player.velocity = bump.velocity;
+        if (
+          bump.event &&
+          (!strongestEvent || bump.event.impactSpeed > strongestEvent.impactSpeed)
+        ) {
+          strongestEvent = bump.event;
+        }
       }
       this.accumulator -= FIXED_TIMESTEP;
       steps++;

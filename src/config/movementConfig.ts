@@ -41,6 +41,8 @@ export interface MovementConfig {
   gravityStrength: number;
   /** Gravity node field radius, metres. */
   gravityRadius: number;
+  /** Drone-vs-drone bounce restitution, 0..1. */
+  droneRestitution: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -58,6 +60,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   soundMuted: false,
   gravityStrength: 90,
   gravityRadius: 16,
+  droneRestitution: 0.85,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -97,6 +100,7 @@ export function loadMovementConfig(): MovementConfig {
     if (typeof parsed.soundMuted === 'boolean') config.soundMuted = parsed.soundMuted;
     if (isFiniteNumber(parsed.gravityStrength)) config.gravityStrength = parsed.gravityStrength;
     if (isFiniteNumber(parsed.gravityRadius)) config.gravityRadius = parsed.gravityRadius;
+    if (isFiniteNumber(parsed.droneRestitution)) config.droneRestitution = parsed.droneRestitution;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }

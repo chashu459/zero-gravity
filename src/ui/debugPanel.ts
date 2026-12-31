@@ -37,7 +37,8 @@ interface SliderSpec {
     | 'boostSpeed'
     | 'soundVolume'
     | 'gravityStrength'
-    | 'gravityRadius';
+    | 'gravityRadius'
+    | 'droneRestitution';
   label: string;
   min: number;
   max: number;
@@ -133,6 +134,14 @@ const SLIDERS: readonly SliderSpec[] = [
     max: 40,
     step: 1,
     format: (v) => v.toFixed(0),
+  },
+  {
+    key: 'droneRestitution',
+    label: 'Drone bounce restitution',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: (v) => v.toFixed(2),
   },
   {
     key: 'playerRadius',
