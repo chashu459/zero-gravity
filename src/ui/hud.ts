@@ -147,7 +147,10 @@ export class Hud {
           labelEl.style.transform = 'translate(-50%, -160%)';
         }
         const label = element.lastElementChild as HTMLSpanElement;
-        label.textContent = `${friend.name} · ${distance.toFixed(0)}m`;
+        label.textContent = projected.behind
+          ? `${friend.name} · ${distance.toFixed(0)}m · behind`
+          : `${friend.name} · ${distance.toFixed(0)}m`;
+        element.classList.toggle('behind', projected.behind);
       }
     }
     for (const [id, element] of this.trackerElements) {
