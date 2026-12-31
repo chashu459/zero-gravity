@@ -44,6 +44,9 @@ export interface ProjectedDirection {
   /** Normalised device coordinates, clamped to the screen edge. */
   ndcX: number;
   ndcY: number;
+  /** Unclamped NDC — the true direction, for edge-arrow angle. */
+  rawNdcX: number;
+  rawNdcY: number;
   /** True when the direction points behind the player. */
   behind: boolean;
   /** True when the marker had to be clamped to the screen edge. */
@@ -76,9 +79,17 @@ export function projectDirection(
     ndcX = -ndcX;
     ndcY = -ndcY;
   }
+  // Directly behind: raw direction is ~zero and the marker would sit at
+  // screen centre pointing nowhere. Push it to the bottom edge instead —
+  // "turn around" reads as down-and-back.
+  if (z <= 0 && Math.hypot(ndcX, ndcY) < 0.25) {
+    ndcY = -1;
+  }
   const limit = 0.92;
   const clamped = Math.abs(ndcX) > limit || Math.abs(ndcY) > limit || z <= 0;
+  const rawNdcX = ndcX;
+  const rawNdcY = ndcY;
   ndcX = Math.max(-limit, Math.min(limit, ndcX));
   ndcY = Math.max(-limit, Math.min(limit, ndcY));
-  return { ndcX, ndcY, behind: z <= 0, clamped };
+  return { ndcX, ndcY, rawNdcX, rawNdcY, behind: z <= 0, clamped };
 }

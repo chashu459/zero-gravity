@@ -124,17 +124,27 @@ export class Hud {
         const x = (projected.ndcX * 0.5 + 0.5) * window.innerWidth;
         const y = (0.5 - projected.ndcY * 0.5) * window.innerHeight;
         const colorCss = `#${friend.color.toString(16).padStart(6, '0')}`;
-        element.style.transform =
-          `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+        element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         element.style.color = colorCss;
         element.style.opacity = distance < 4 && !projected.clamped ? '0.35' : '0.95';
         const arrow = element.firstElementChild as HTMLSpanElement;
+        const labelEl = element.lastElementChild as HTMLSpanElement;
         if (projected.clamped) {
-          const angle = Math.atan2(y - window.innerHeight / 2, x - window.innerWidth / 2);
-          arrow.style.transform = `rotate(${angle}rad)`;
+          // True direction angle from unclamped NDC (aspect-corrected),
+          // not the angle to the clamped edge point.
+          const angle = Math.atan2(
+            -projected.rawNdcY * window.innerHeight,
+            projected.rawNdcX * window.innerWidth,
+          );
+          arrow.style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
           arrow.style.opacity = '1';
+          labelEl.style.transform =
+            x > window.innerWidth - 180
+              ? 'translate(calc(-100% - 14px), -50%)'
+              : 'translate(14px, -50%)';
         } else {
           arrow.style.opacity = '0';
+          labelEl.style.transform = 'translate(-50%, -160%)';
         }
         const label = element.lastElementChild as HTMLSpanElement;
         label.textContent = `${friend.name} · ${distance.toFixed(0)}m`;
