@@ -56,6 +56,10 @@ export interface MovementConfig {
   salvageBounceScale: number;
   /** Ambient music volume, 0..1 (0 = off). */
   musicVolume: number;
+  /** Initial thrust impulse (m/s) when a thrust input begins. 0 = off. */
+  thrustImpulse: number;
+  /** Camera/HUD/sound thrust feedback intensity, 0..2. */
+  thrustFeedback: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -82,6 +86,8 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   salvageMassScale: 1,
   salvageBounceScale: 1,
   musicVolume: 0.35,
+  thrustImpulse: 0.3,
+  thrustFeedback: 1,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -132,6 +138,8 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.salvageMassScale)) config.salvageMassScale = parsed.salvageMassScale;
     if (isFiniteNumber(parsed.salvageBounceScale)) config.salvageBounceScale = parsed.salvageBounceScale;
     if (isFiniteNumber(parsed.musicVolume)) config.musicVolume = parsed.musicVolume;
+    if (isFiniteNumber(parsed.thrustImpulse)) config.thrustImpulse = parsed.thrustImpulse;
+    if (isFiniteNumber(parsed.thrustFeedback)) config.thrustFeedback = parsed.thrustFeedback;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }

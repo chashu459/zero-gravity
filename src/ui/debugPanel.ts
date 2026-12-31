@@ -42,7 +42,9 @@ interface SliderSpec {
     | 'droneRestitution'
     | 'salvageMassScale'
     | 'salvageBounceScale'
-    | 'musicVolume';
+    | 'musicVolume'
+    | 'thrustImpulse'
+    | 'thrustFeedback';
   label: string;
   min: number;
   max: number;
@@ -178,6 +180,22 @@ const SLIDERS: readonly SliderSpec[] = [
     max: 1,
     step: 0.01,
     format: (v) => `${Math.round(v * 100)}%`,
+  },
+  {
+    key: 'thrustImpulse',
+    label: 'Initial thrust impulse (m/s)',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    format: (v) => v.toFixed(2),
+  },
+  {
+    key: 'thrustFeedback',
+    label: 'Thrust feedback intensity',
+    min: 0,
+    max: 2,
+    step: 0.05,
+    format: (v) => `${v.toFixed(2)}×`,
   },
   {
     key: 'playerRadius',

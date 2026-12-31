@@ -44,6 +44,25 @@ export interface MovementIntent {
   braking: boolean;
 }
 
+/** Newly-activated thrust axes vs previous step, as a normalised local
+ * direction (x right, y head, z backward), or null. Simultaneous diagonal
+ * presses normalise to one impulse; adding an axis later kicks only that
+ * axis; sign flips count as new. Shared by sim (impulse) and client
+ * (feedback) so they agree on when a kick happened. */
+export function thrustKickDirection(
+  prev: { forward: number; right: number; head: number },
+  intent: { forward: number; right: number; head: number },
+): Vec3 | null {
+  const fresh = (now: number, before: number) => (now !== 0 && now !== before ? now : 0);
+  const local = vec3(
+    fresh(intent.right, prev.right),
+    fresh(intent.head, prev.head),
+    -fresh(intent.forward, prev.forward),
+  );
+  const magnitude = length(local);
+  return magnitude > 0 ? scale(local, 1 / magnitude) : null;
+}
+
 export const NEUTRAL_INTENT: MovementIntent = {
   forward: 0,
   right: 0,
@@ -82,6 +101,18 @@ export function stepMovement(
   const basis = playerBasis(state);
   const thrustLocal = vec3(intent.right, intent.head, -intent.forward);
   const thrustMagnitude = length(thrustLocal);
+  // Initial thrust impulse: a small immediate kick when input begins, so
+  // starting from rest feels responsive; sustained thrust is unchanged
+  // acceleration and momentum rules are untouched.
+  const kickLocal = thrustKickDirection(state.prevThrust, intent);
+  if (kickLocal && config.thrustImpulse > 0) {
+    const kickWorld = add(
+      add(scale(basis.right, kickLocal.x), scale(basis.head, kickLocal.y)),
+      scale(basis.forward, -kickLocal.z),
+    );
+    state.velocity = add(state.velocity, scale(kickWorld, config.thrustImpulse));
+  }
+  state.prevThrust = { forward: intent.forward, right: intent.right, head: intent.head };
   if (thrustMagnitude > 0) {
     const localDir =
       thrustMagnitude > 1 ? scale(thrustLocal, 1 / thrustMagnitude) : thrustLocal;

@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { CollisionSound } from './audio/collisionSound';
 import { AmbientMusic } from './audio/ambientMusic';
+import { ThrustSound } from './audio/thrustSound';
 import { createFirstPersonCamera, projectDirection, syncCameraToPlayer } from './camera/firstPersonCamera';
 import {
   clearSavedMovementConfig,
@@ -46,7 +47,7 @@ import {
   type RemotePlayerState,
 } from './net/multiplayer';
 import { gravityStrengthAt, type GravityNode } from './physics/gravity';
-import { NEUTRAL_INTENT, stepMovement } from './physics/movement';
+import { NEUTRAL_INTENT, stepMovement, thrustKickDirection } from './physics/movement';
 import {
   applyMouseLook,
   createPlayerState,
@@ -103,6 +104,10 @@ export class App {
   private readonly debugPanel: DebugPanel;
   private readonly collisionSound = new CollisionSound();
   private readonly ambientMusic = new AmbientMusic();
+  private readonly thrustSound = new ThrustSound();
+  private prevIntent = { forward: 0, right: 0, head: 0, braking: false };
+  private cameraKick = { x: 0, y: 0, z: 0 }; // local-space offset, decays
+  private fovKick = 0;
   private readonly salvageObjects: SalvageObjects;
   private readonly multiplayer: MultiplayerClient;
   private readonly remoteDrones = new Map<number, RemoteDrone>();
@@ -162,6 +167,8 @@ export class App {
         this.collisionSound.setVolume(this.config.soundVolume);
         this.collisionSound.setMuted(this.config.soundMuted);
         this.ambientMusic.setVolume(this.config.musicVolume);
+        this.thrustSound.setVolume(this.config.soundVolume);
+        this.thrustSound.setMuted(this.config.soundMuted);
       },
       onResetPlayer: () => {
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
@@ -215,6 +222,7 @@ export class App {
           this.collisionSound.ensureStarted();
           this.ambientMusic.setVolume(this.config.musicVolume);
           this.ambientMusic.ensureStarted();
+          this.thrustSound.ensureStarted();
         }
       },
     });
@@ -362,6 +370,49 @@ export class App {
     if (!this.heldSalvage) return;
     this.multiplayer.release(this.heldSalvage.id);
     this.heldSalvage = null;
+  }
+
+  /** Thrust/brake initiation feedback: camera nudge, FOV pulse, engine
+   * glow flash, synth sound. Purely presentational — the impulse itself
+   * is simulated authoritatively in stepMovement. */
+  private updateThrustFeedback(
+    intent: { forward: number; right: number; head: number; braking: boolean },
+    frameDt: number,
+  ): void {
+    const intensity = this.config.thrustFeedback;
+    const kick = thrustKickDirection(this.prevIntent, intent);
+    if (kick && intensity > 0) {
+      // Camera lags opposite the thrust by a few centimetres.
+      this.cameraKick = {
+        x: -kick.x * 0.035 * intensity,
+        y: -kick.y * 0.035 * intensity,
+        z: -kick.z * 0.035 * intensity,
+      };
+      this.fovKick = Math.min(2.2, 1.6 * intensity) * Math.abs(kick.z);
+      this.thrustSound.playThrust(intensity);
+      const flash = document.querySelector<HTMLElement>('#thrust-flash');
+      if (flash) {
+        flash.style.transition = 'none';
+        flash.style.opacity = String(Math.min(0.85, 0.55 * intensity));
+        flash.style.transform = `translate(${-kick.x * 26}px, ${kick.y * 26}px)`;
+        requestAnimationFrame(() => {
+          flash.style.transition = 'opacity 260ms ease-out, transform 260ms ease-out';
+          flash.style.opacity = '0';
+          flash.style.transform = 'translate(0px, 0px)';
+        });
+      }
+    }
+    if (intent.braking && !this.prevIntent.braking && intensity > 0) {
+      this.fovKick = -Math.min(1.6, 1.2 * intensity);
+      this.thrustSound.playBrake(intensity);
+    }
+    this.prevIntent = { ...intent };
+    const decay = Math.exp(-9 * frameDt);
+    this.cameraKick.x *= decay;
+    this.cameraKick.y *= decay;
+    this.cameraKick.z *= decay;
+    this.fovKick *= Math.exp(-7 * frameDt);
+    if (Math.abs(this.fovKick) < 0.01) this.fovKick = 0;
   }
 
   /** In-view friends get a pulsing ring; out-of-view get the edge arrow. */
@@ -526,6 +577,7 @@ export class App {
     }
 
     const intent = locked ? this.input.intent() : NEUTRAL_INTENT;
+    this.updateThrustFeedback(intent, frameDt);
     if (this.multiplayer.connected) {
       // Authoritative: server simulates; we send intent + look orientation
       // and render the state it broadcasts. Roll is look, applied locally.
@@ -638,7 +690,21 @@ export class App {
     }
     this.lookBackWasDown = lookBackDown;
     const lookingBack = false;
-    syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView, lookingBack);
+    syncCameraToPlayer(
+      this.camera,
+      this.player,
+      this.config.fieldOfView + this.fovKick,
+      lookingBack,
+    );
+    if (this.cameraKick.x !== 0 || this.cameraKick.y !== 0 || this.cameraKick.z !== 0) {
+      const basis = orientationBasis(this.player.orientation);
+      this.camera.position.x +=
+        basis.right.x * this.cameraKick.x + basis.head.x * this.cameraKick.y + basis.forward.x * -this.cameraKick.z;
+      this.camera.position.y +=
+        basis.right.y * this.cameraKick.x + basis.head.y * this.cameraKick.y + basis.forward.y * -this.cameraKick.z;
+      this.camera.position.z +=
+        basis.right.z * this.cameraKick.x + basis.head.z * this.cameraKick.y + basis.forward.z * -this.cameraKick.z;
+    }
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     this.renderer.render(this.scene, this.camera);

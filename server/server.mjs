@@ -218,6 +218,7 @@ function sanitizeConfig(raw) {
     stunThreshold: clamp(raw.stunThreshold, 0.5, 10, d.stunThreshold),
     salvageMassScale: clamp(raw.salvageMassScale, 0.2, 3, d.salvageMassScale),
     salvageBounceScale: clamp(raw.salvageBounceScale, 0, 2, d.salvageBounceScale),
+    thrustImpulse: clamp(raw.thrustImpulse, 0, 1, d.thrustImpulse),
     stunDurationScale: clamp(raw.stunDurationScale, 0, 1, d.stunDurationScale),
   };
 }

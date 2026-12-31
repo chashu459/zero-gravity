@@ -13,6 +13,7 @@ import {
 const config: MovementConfig = {
   ...DEFAULT_MOVEMENT_CONFIG,
   acceleration: 9, // pinned: expectations below use a = 9 m/s²
+  thrustImpulse: 0, // pinned off except in the impulse tests
 };
 const DT = 1 / 120;
 
@@ -31,6 +32,42 @@ const run = (
   const steps = Math.round(seconds / DT);
   for (let i = 0; i < steps; i++) stepMovement(state, intent(partial), cfg, colliders, DT);
 };
+
+describe('initial thrust impulse', () => {
+  const impulseConfig = { ...config, thrustImpulse: 0.3 };
+
+  it('kicks once when input begins, not while held', () => {
+    const player = createPlayerState();
+    run(player, { forward: 1 }, 0.5, [], impulseConfig);
+    // 0.3 impulse + 9 * 0.5 sustained = 4.8, not repeated kicks.
+    expect(length(player.velocity)).toBeCloseTo(4.8, 5);
+  });
+
+  it('re-pressing after release kicks again', () => {
+    const player = createPlayerState();
+    run(player, { forward: 1 }, DT, [], impulseConfig);
+    run(player, {}, DT, [], impulseConfig);
+    const before = length(player.velocity);
+    run(player, { forward: 1 }, DT, [], impulseConfig);
+    expect(length(player.velocity) - before).toBeCloseTo(0.3 + 9 * DT, 5);
+  });
+
+  it('simultaneous diagonal press is one normalised impulse', () => {
+    const player = createPlayerState();
+    run(player, { forward: 1, right: 1, head: 1 }, DT, [], impulseConfig);
+    // Impulse magnitude 0.3 total, plus one step of normalised thrust.
+    expect(length(player.velocity)).toBeCloseTo(0.3 + 9 * DT, 5);
+  });
+
+  it('adding an axis while holding another kicks only the new axis', () => {
+    const player = createPlayerState();
+    run(player, { forward: 1 }, DT, [], impulseConfig);
+    const vz = player.velocity.z;
+    run(player, { forward: 1, right: 1 }, DT, [], impulseConfig);
+    expect(player.velocity.x).toBeCloseTo(0.3 + (9 * DT) / Math.SQRT2, 5);
+    expect(player.velocity.z).toBeLessThan(vz); // sustained thrust only
+  });
+});
 
 describe('zero-gravity movement', () => {
   it('thrust accelerates rather than setting velocity', () => {

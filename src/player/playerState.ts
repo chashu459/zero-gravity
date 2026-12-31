@@ -30,6 +30,8 @@ export interface PlayerState {
    */
   gravityVelocity: Vec3;
   orientation: Quaternion;
+  /** Previous step's thrust axes, for initial-thrust impulse edge detection. */
+  prevThrust: { forward: number; right: number; head: number };
 }
 
 /**
@@ -43,6 +45,7 @@ export function createPlayerState(): PlayerState {
     velocity: vec3(),
     gravityVelocity: vec3(),
     orientation: quatIdentity(),
+    prevThrust: { forward: 0, right: 0, head: 0 },
   };
 }
 
@@ -52,6 +55,7 @@ export function resetPlayerState(state: PlayerState): void {
   state.velocity = fresh.velocity;
   state.gravityVelocity = fresh.gravityVelocity;
   state.orientation = fresh.orientation;
+  state.prevThrust = fresh.prevThrust;
 }
 
 export const playerBasis = (state: PlayerState): OrientationBasis =>

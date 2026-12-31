@@ -49,6 +49,15 @@ kbd {
 
 /* Crosshair + velocity markers */
 
+/* Thrust feedback: brief engine-glow vignette, offset opposite thrust. */
+#thrust-flash {
+  position: fixed;
+  inset: -10%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(127, 216, 255, 0.35) 100%);
+  z-index: 4;
+}
 #crosshair {
   position: fixed;
   left: 50%;
