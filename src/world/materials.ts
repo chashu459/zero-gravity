@@ -299,3 +299,39 @@ export function surfaceMaterial(
   surfaceMaterialCache.set(key, material);
   return material;
 }
+
+const labelCache = new Map<string, THREE.MeshBasicMaterial>();
+
+/** A flat text label (section name) for landmarks inside the ship. */
+export function labelMaterial(text: string, accent: number): THREE.MeshBasicMaterial {
+  const key = `${text}:${accent}`;
+  const cached = labelCache.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas unavailable for label texture');
+  ctx.fillStyle = 'rgba(8,12,18,0.9)';
+  ctx.fillRect(0, 0, 512, 96);
+  const accentCss = `#${accent.toString(16).padStart(6, '0')}`;
+  ctx.strokeStyle = accentCss;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(3, 3, 506, 90);
+  ctx.fillStyle = '#e8eef4';
+  ctx.font = 'bold 44px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 50);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  labelCache.set(key, material);
+  return material;
+}

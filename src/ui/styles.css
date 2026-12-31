@@ -522,3 +522,138 @@ kbd {
   border: 1px solid rgba(255, 255, 255, 0.3);
   flex: none;
 }
+
+/* Game HUD: objective, players, chat, prompt */
+#game-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* Above the start overlay so chat/objective stay usable before flying. */
+  z-index: 30;
+}
+
+#objective {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8, 13, 20, 0.72);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  padding: 6px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+#objective.complete {
+  border-color: #66d17a;
+  color: #a5e8b0;
+}
+
+#player-list {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(8, 13, 20, 0.72);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text);
+  min-width: 130px;
+}
+
+.player-list-title {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 1.5px 0;
+}
+
+.player-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+#interact-prompt {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8, 13, 20, 0.8);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 7px 16px;
+  font-size: 14px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+#interact-prompt.hidden {
+  display: none;
+}
+
+#chat-panel {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 330px;
+  background: rgba(8, 13, 20, 0.66);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  pointer-events: auto;
+}
+
+#chat-status {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+#chat-status.offline {
+  color: #f0a35e;
+}
+
+#chat-log {
+  max-height: 132px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  margin-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.chat-row.system {
+  color: var(--muted);
+  font-style: italic;
+}
+
+#chat-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 6px 9px;
+  font-size: 13px;
+  outline: none;
+}
+
+#chat-input:focus {
+  border-color: var(--accent);
+}

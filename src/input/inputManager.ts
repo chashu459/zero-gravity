@@ -12,6 +12,7 @@ import { DEFAULT_BINDINGS, type InputAction, type KeyBindings } from './bindings
 export interface InputCallbacks {
   onToggleDebug?: () => void;
   onResetPlayer?: () => void;
+  onInteract?: () => void;
   onPointerLockChange?: (locked: boolean) => void;
 }
 
@@ -86,6 +87,9 @@ export class InputManager {
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
+    // Typing in chat/panel inputs must not fly the drone.
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
     // Keep Space/Ctrl etc. from scrolling the page or triggering browser UI
     // while flying. (Ctrl+W-style shortcuts still cannot be intercepted.)
     if (event.code === 'Space' || event.code === 'Tab') event.preventDefault();
@@ -99,6 +103,9 @@ export class InputManager {
     }
     if (this.bindings.resetPlayer.includes(event.code)) {
       this.callbacks.onResetPlayer?.();
+    }
+    if (this.bindings.interact.includes(event.code)) {
+      this.callbacks.onInteract?.();
     }
   };
 

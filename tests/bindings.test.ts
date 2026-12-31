@@ -14,21 +14,23 @@ import {
 } from '../src/input/bindings';
 
 describe('presets', () => {
-  it('Shift-forward is the default: Shift forward, C back, WASD/arrows side, Space stop', () => {
-    expect(DEFAULT_BINDINGS).toBe(SHIFT_FORWARD_PRESET.bindings);
-    expect(DEFAULT_BINDINGS.thrustForward).toEqual(['ShiftLeft', 'ShiftRight']);
-    expect(DEFAULT_BINDINGS.thrustBackward).toEqual(['KeyC']);
-    expect(DEFAULT_BINDINGS.thrustHead).toEqual(['KeyW', 'ArrowUp']);
-    expect(DEFAULT_BINDINGS.thrustFeet).toEqual(['KeyS', 'ArrowDown']);
+  it('W-forward is the default: WASD thrust, Space/Ctrl head/feet, Shift brake', () => {
+    expect(DEFAULT_BINDINGS).toBe(W_FORWARD_PRESET.bindings);
+    expect(DEFAULT_BINDINGS.thrustForward).toEqual(['KeyW', 'ArrowUp']);
+    expect(DEFAULT_BINDINGS.thrustBackward).toEqual(['KeyS', 'ArrowDown']);
+    expect(DEFAULT_BINDINGS.thrustHead).toEqual(['Space']);
+    expect(DEFAULT_BINDINGS.thrustFeet).toEqual(['ControlLeft', 'ControlRight']);
     expect(DEFAULT_BINDINGS.thrustLeft).toEqual(['KeyA', 'ArrowLeft']);
     expect(DEFAULT_BINDINGS.thrustRight).toEqual(['KeyD', 'ArrowRight']);
-    expect(DEFAULT_BINDINGS.brake).toEqual(['Space']);
+    expect(DEFAULT_BINDINGS.brake).toEqual(['ShiftLeft', 'ShiftRight']);
+    expect(DEFAULT_BINDINGS.interact).toEqual(['KeyF']);
   });
 
-  it('W-forward preset: W/S forward/back, Space still stops', () => {
-    expect(W_FORWARD_PRESET.bindings.thrustForward).toEqual(['KeyW']);
-    expect(W_FORWARD_PRESET.bindings.thrustBackward).toContain('KeyS');
-    expect(W_FORWARD_PRESET.bindings.brake).toEqual(['Space']);
+  it('Shift-forward preset: Shift forward, C back, WASD/arrows side, Space stop', () => {
+    expect(SHIFT_FORWARD_PRESET.bindings.thrustForward).toEqual(['ShiftLeft', 'ShiftRight']);
+    expect(SHIFT_FORWARD_PRESET.bindings.thrustBackward).toEqual(['KeyC']);
+    expect(SHIFT_FORWARD_PRESET.bindings.thrustHead).toEqual(['KeyW', 'ArrowUp']);
+    expect(SHIFT_FORWARD_PRESET.bindings.brake).toEqual(['Space']);
   });
 
   it('no key is bound to two actions in any preset, max two keys each', () => {
@@ -54,34 +56,34 @@ describe('presets', () => {
 
 describe('dual-slot rebinding', () => {
   it('sets one slot and keeps the other', () => {
-    const next = rebindSlot(DEFAULT_BINDINGS, 'thrustHead', 1, 'KeyT');
-    expect(next.thrustHead).toEqual(['KeyW', 'KeyT']);
+    const next = rebindSlot(DEFAULT_BINDINGS, 'thrustForward', 1, 'KeyT');
+    expect(next.thrustForward).toEqual(['KeyW', 'KeyT']);
     // Original untouched (pure function).
-    expect(DEFAULT_BINDINGS.thrustHead).toEqual(['KeyW', 'ArrowUp']);
+    expect(DEFAULT_BINDINGS.thrustForward).toEqual(['KeyW', 'ArrowUp']);
   });
 
   it('fills an empty second slot', () => {
-    const next = rebindSlot(DEFAULT_BINDINGS, 'brake', 1, 'KeyB');
-    expect(next.brake).toEqual(['Space', 'KeyB']);
+    const next = rebindSlot(DEFAULT_BINDINGS, 'interact', 1, 'KeyB');
+    expect(next.interact).toEqual(['KeyF', 'KeyB']);
   });
 
   it('steals the key from its previous action', () => {
     const next = rebindSlot(DEFAULT_BINDINGS, 'brake', 0, 'KeyW');
-    expect(next.brake).toEqual(['KeyW']);
-    expect(next.thrustHead).toEqual(['ArrowUp']);
+    expect(next.brake).toEqual(['KeyW', 'ShiftRight']);
+    expect(next.thrustForward).toEqual(['ArrowUp']);
   });
 
   it('clearing a slot compacts the remaining key', () => {
-    const next = clearSlot(DEFAULT_BINDINGS, 'thrustHead', 0);
-    expect(next.thrustHead).toEqual(['ArrowUp']);
-    expect(clearSlot(next, 'thrustHead', 0).thrustHead).toEqual([]);
-    expect(formatBinding(clearSlot(next, 'thrustHead', 0), 'thrustHead')).toBe('Unbound');
+    const next = clearSlot(DEFAULT_BINDINGS, 'thrustForward', 0);
+    expect(next.thrustForward).toEqual(['ArrowUp']);
+    expect(clearSlot(next, 'thrustForward', 0).thrustForward).toEqual([]);
+    expect(formatBinding(clearSlot(next, 'thrustForward', 0), 'thrustForward')).toBe('Unbound');
   });
 
   it('clone is independent of the original', () => {
     const copy = cloneBindings(DEFAULT_BINDINGS);
     copy.thrustForward = ['KeyZ'];
-    expect(DEFAULT_BINDINGS.thrustForward).toEqual(['ShiftLeft', 'ShiftRight']);
+    expect(DEFAULT_BINDINGS.thrustForward).toEqual(['KeyW', 'ArrowUp']);
   });
 });
 
@@ -96,7 +98,7 @@ describe('key labels', () => {
   });
 
   it('collapses left/right modifier pairs', () => {
-    expect(formatBinding(DEFAULT_BINDINGS, 'thrustForward')).toBe('Shift');
-    expect(formatBinding(DEFAULT_BINDINGS, 'thrustHead')).toBe('W / ↑');
+    expect(formatBinding(DEFAULT_BINDINGS, 'brake')).toBe('Shift');
+    expect(formatBinding(DEFAULT_BINDINGS, 'thrustForward')).toBe('W / ↑');
   });
 });

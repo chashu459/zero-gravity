@@ -17,6 +17,7 @@
  */
 
 import type { MovementConfig } from '../config/movementConfig';
+import { gravityAcceleration, type GravityNode } from './gravity';
 import { add, length, normalize, scale, vec3, type Vec3 } from '../core/vec3';
 import { applyLocalRotation, playerBasis, type PlayerState } from '../player/playerState';
 import {
@@ -66,6 +67,7 @@ export function stepMovement(
   config: MovementConfig,
   colliders: readonly Collider[],
   dt: number,
+  gravityNodes: readonly GravityNode[] = [],
 ): CollisionEvent | null {
   // 1. Roll about the local backward axis (+Z). Positive roll (Q) tilts the
   //    head axis toward the player's left. Velocity is untouched.
@@ -88,6 +90,14 @@ export function stepMovement(
       scale(basis.forward, -localDir.z),
     );
     state.velocity = add(state.velocity, scale(worldDir, config.acceleration * dt));
+  }
+
+  // 2b. Gravity fields pull regardless of orientation (zero elsewhere).
+  for (const node of gravityNodes) {
+    state.velocity = add(
+      state.velocity,
+      scale(gravityAcceleration(state.position, node), dt),
+    );
   }
 
   // 3. Braking: remove speed along the velocity vector itself.

@@ -35,7 +35,9 @@ interface SliderSpec {
     | 'playerRadius'
     | 'bounceRestitution'
     | 'boostSpeed'
-    | 'soundVolume';
+    | 'soundVolume'
+    | 'gravityStrength'
+    | 'gravityRadius';
   label: string;
   min: number;
   max: number;
@@ -117,6 +119,22 @@ const SLIDERS: readonly SliderSpec[] = [
     format: (v) => `${Math.round(v * 100)}%`,
   },
   {
+    key: 'gravityStrength',
+    label: 'Gravity node strength (μ)',
+    min: 0,
+    max: 400,
+    step: 5,
+    format: (v) => v.toFixed(0),
+  },
+  {
+    key: 'gravityRadius',
+    label: 'Gravity node radius (m)',
+    min: 2,
+    max: 40,
+    step: 1,
+    format: (v) => v.toFixed(0),
+  },
+  {
     key: 'playerRadius',
     label: 'Player radius (m)',
     min: 0.1,
@@ -134,6 +152,7 @@ export interface DebugPanelCallbacks {
   onRebind: (action: InputAction, slot: number, code: string | null) => void;
   onSelectPreset: (preset: BindingPresetId) => void;
   onResetControls: () => void;
+  onResetSalvage: () => void;
 }
 
 export class DebugPanel {
@@ -179,6 +198,7 @@ export class DebugPanel {
         <button type="button" id="debug-reset-player">Reset position</button>
         <button type="button" id="debug-reset-defaults">Reset tuning</button>
         <button type="button" id="debug-reset-controls">Reset controls</button>
+        <button type="button" id="debug-reset-salvage">Reset salvage</button>
       </div>
       <div class="build-stamp">${BUILD_STAMP}</div>
     `;
@@ -294,6 +314,7 @@ export class DebugPanel {
     wireButton('#debug-reset-player', () => this.callbacks.onResetPlayer());
     wireButton('#debug-reset-defaults', () => this.callbacks.onResetDefaults());
     wireButton('#debug-reset-controls', () => this.callbacks.onResetControls());
+    wireButton('#debug-reset-salvage', () => this.callbacks.onResetSalvage());
 
     const readouts = container.querySelector('.debug-readouts');
     if (!readouts) throw new Error('Debug readouts missing');
@@ -379,7 +400,7 @@ export class DebugPanel {
     return !this.container.classList.contains('hidden');
   }
 
-  updateReadouts(player: PlayerState): void {
+  updateReadouts(player: PlayerState, gravityStrength = 0): void {
     if (!this.isVisible) return;
     const basis = playerBasis(player);
     const q = player.orientation;
@@ -389,6 +410,7 @@ export class DebugPanel {
       `fwd&nbsp;&nbsp;&nbsp;${fmtVec(basis.forward, 2)}<br>` +
       `head&nbsp;&nbsp;${fmtVec(basis.head, 2)}<br>` +
       `right&nbsp;${fmtVec(basis.right, 2)}<br>` +
-      `quat&nbsp;&nbsp;(${q.x.toFixed(3)}, ${q.y.toFixed(3)}, ${q.z.toFixed(3)}, ${q.w.toFixed(3)})`;
+      `quat&nbsp;&nbsp;(${q.x.toFixed(3)}, ${q.y.toFixed(3)}, ${q.z.toFixed(3)}, ${q.w.toFixed(3)})<br>` +
+      `grav&nbsp;&nbsp;${gravityStrength.toFixed(2)} m/s² at drone`;
   }
 }

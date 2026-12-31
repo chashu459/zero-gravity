@@ -37,6 +37,10 @@ export interface MovementConfig {
   soundVolume: number;
   /** Collision sound mute. */
   soundMuted: boolean;
+  /** Gravity node strength μ (acceleration = μ / (d² + 4), capped). */
+  gravityStrength: number;
+  /** Gravity node field radius, metres. */
+  gravityRadius: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -52,6 +56,8 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   boostSpeed: 9,
   soundVolume: 0.8,
   soundMuted: false,
+  gravityStrength: 90,
+  gravityRadius: 16,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -89,6 +95,8 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.boostSpeed)) config.boostSpeed = parsed.boostSpeed;
     if (isFiniteNumber(parsed.soundVolume)) config.soundVolume = parsed.soundVolume;
     if (typeof parsed.soundMuted === 'boolean') config.soundMuted = parsed.soundMuted;
+    if (isFiniteNumber(parsed.gravityStrength)) config.gravityStrength = parsed.gravityStrength;
+    if (isFiniteNumber(parsed.gravityRadius)) config.gravityRadius = parsed.gravityRadius;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }

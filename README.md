@@ -1,57 +1,83 @@
-# Zero-Gravity Exploration Prototype
+# Zero-Gravity Salvage
 
-A browser-based first-person zero-gravity movement prototype. The point is to
-evaluate how free 3-axis orientation + inertial drift *feels* before designing
-the rest of the game around it.
-
-**There is no up.** Orientation is a quaternion with no world-up reference
-anywhere in the system; the test chamber is a cube with a tunnel on all six
-faces; directions are identified by colour and symbol, never by
-floor/ceiling/up/down. Velocity and facing are fully independent — you can
-drift one way while looking another, and rotating never changes your
-velocity.
+A cooperative, first-person, zero-gravity exploration and salvage game
+prototype. You are a small spherical drone sent into an abandoned
+spacecraft to search for and retrieve objects — together with other
+players, in a ship where **there is no up**: orientation is a quaternion
+with no world-up reference anywhere in the system, rooms connect in every
+direction, and directions are identified by colour and symbol, never by
+floor/ceiling/up/down. Velocity and facing are fully independent — drift
+one way while looking another; rotating never changes your velocity.
 
 ## Running it
 
 Requires Node.js 20+.
 
+**Play (single command, serves client + multiplayer):**
+
 ```bash
 npm install
-npm run dev        # dev server, then open the printed URL
+npm run play       # builds the client, starts the server on :8787
+# open http://localhost:8787 — open it in several tabs/browsers for co-op
 ```
+
+**Development (hot reload):**
+
+```bash
+npm run server     # multiplayer server on :8787 (terminal 1)
+npm run dev        # Vite dev server (terminal 2), open the printed URL
+```
+
+Vite proxies the `/ws` WebSocket to the multiplayer server. If no server
+is reachable the game still runs single-player and reconnects
+automatically. Other players on your LAN can join via your machine's IP
+(`npm run play`, then `http://<your-ip>:8787`).
 
 Other scripts:
 
 ```bash
 npm run build      # typecheck + production build into dist/
-npm run preview    # serve the production build
 npm run typecheck  # tsc --noEmit (strict)
 npm test           # vitest unit tests for the simulation core
 ```
 
 Click the overlay to capture the mouse (pointer lock) and fly. `Esc`
-releases the mouse and pauses.
+releases the mouse (you keep drifting — the world doesn't pause).
+`Enter` opens chat. Fly up to a glowing salvage object and press `F`
+when prompted to retrieve it; progress is shared by everyone.
+
+## The ship
+
+One handcrafted, interconnected spacecraft: a central **cargo bay** with
+corridors branching in all six directions to **engineering** (with the
+artificial gravity node), **crew**, **observation**, **storage**, the
+**spine** (debris-obstructed), and **docking**, plus further rooms beyond
+several of those. 15 salvage objects drift throughout; one orbits the
+gravity node. The node pulls drones and loose objects toward it,
+stronger as you approach — thrust can resist or escape it. Everywhere
+else is pure zero-G.
 
 ## Controls
 
 Two presets ship as starting points; rebinding anything switches to
-**Custom**. Default preset ("Shift forward"):
+**Custom**. Default preset ("W forward"):
 
 | Input | Action |
 |---|---|
 | Mouse | Look — yaw/pitch about your own head/right axes |
-| `Shift` / `C` | Thrust forward / backward |
-| `W`/`↑` / `S`/`↓` | Thrust toward head / toward feet |
-| `A`/`←` / `D`/`→` | Thrust left / right |
+| `W`/`S` (or `↑`/`↓`) | Thrust forward / backward |
+| `A`/`D` (or `←`/`→`) | Thrust left / right |
+| `Space` / `Ctrl` | Thrust toward head / toward feet |
 | `Q` / `E` | Roll left / right |
-| `Space` (hold) | Brake — kills velocity regardless of facing |
+| `Shift` (hold) | Brake — kills velocity regardless of facing |
+| `F` | Retrieve salvage (when prompted) |
+| `Enter` | Chat |
 | `R` | Reset to spawn |
 | `` ` `` | Show/hide the tuning + controls panel |
-| `Esc` | Release mouse / pause |
+| `Esc` | Release mouse |
 
-The "W forward" preset instead puts forward/backward on `W`/`S` (side
-thrusters on `A`/`D` + arrows, arrows also cover head/feet, `Space` still
-stops).
+The alternate "Shift forward" preset puts the main engine on `Shift`
+(`C` backward, `WASD`/arrows as side thrusters, `Space` to stop).
 
 **Controls are customizable:** open the panel (`` ` ``), press `Esc` to
 release the mouse, pick a preset, or click either of an action's two key
@@ -139,7 +165,7 @@ and impact speed drives volume, brightness, and pitch. Volume/mute are in
 the panel.
 
 Rooms, tunnels, openings, and obstacles are reusable components
-(`src/world/components.ts`); the layout in `src/world/testEnvironment.ts` is
+(`src/world/components.ts`); the ship layout in `src/world/shipEnvironment.ts` is
 just composition. Every solid visual registers a matching collider, so what
 you see is what you bump into.
 
@@ -150,15 +176,29 @@ src/
   core/        vec3 + quaternion math (no Three.js, no DOM)
   config/      movement parameters, defaults, localStorage persistence
   player/      player state (position/velocity/orientation), mouse look
-  physics/     movement integration + collision resolution (no Three.js)
-  input/       key bindings table + keyboard/pointer-lock manager
+  physics/     movement, collision surfaces, gravity fields (no Three.js)
+  input/       key bindings/presets + keyboard/pointer-lock manager
   camera/      projects player state into the Three.js camera; HUD markers
-  world/       materials, reusable components, test-environment layout
-  ui/          HUD, debug/tuning panel, styles
+  world/       materials, components, ship layout, drone + salvage models,
+               worldData.json (salvage spawns + gravity node, shared with server)
+  net/         multiplayer WebSocket client
+  audio/       synthesized collision sound
+  ui/          HUD, game HUD (chat/players/objective), debug panel, styles
   app.ts       orchestration: fixed-timestep loop wiring it all together
   main.ts      entry point
-tests/         unit tests for movement + quaternion behaviour
+server/
+  server.mjs   multiplayer server (players, chat, salvage sim) + static host
+tests/         unit tests: movement, quaternion, bindings, surfaces, gravity
 ```
+
+**Networking model.** Each client simulates its own drone and sends
+position/velocity/orientation at ~20 Hz; the server relays everyone's
+state, and clients interpolate remote drones toward the latest state.
+The server owns shared world state: salvage objects are simulated there
+(drift, gravity-node pull, bounce inside their home room) and grabs are
+validated against the player's last known position. Chat is relayed
+with name/colour. No prediction/rollback — at LAN/localhost latency,
+interpolation is smooth; this is a prototype model, not a scalable one.
 
 Key separations:
 

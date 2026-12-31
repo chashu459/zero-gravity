@@ -1,0 +1,39 @@
+/**
+ * Point-gravity fields (artificial gravity nodes).
+ *
+ * A node attracts everything within its radius toward its position, with
+ * strength growing as you approach (inverse-square with softening, capped
+ * so the centre is escapable with thrust). Outside the radius: pure zero-G.
+ * Structured as a list of fields so other gravity behaviours can be added
+ * later without touching movement code.
+ */
+
+import { length, scale, sub, vec3, type Vec3 } from '../core/vec3';
+
+export interface GravityNode {
+  position: Vec3;
+  /** Gravitational parameter μ: acceleration = μ / (d² + softening). */
+  strength: number;
+  /** Field radius in metres; no effect beyond it. */
+  radius: number;
+}
+
+const SOFTENING = 4; // m², avoids singularity at the centre
+const MAX_ACCELERATION = 14; // m/s² cap, thrust can always escape
+
+/** Acceleration toward the node at a position, or zero outside the field. */
+export function gravityAcceleration(position: Vec3, node: GravityNode): Vec3 {
+  const delta = sub(node.position, position);
+  const distance = length(delta);
+  if (distance > node.radius || distance < 1e-6) return vec3();
+  const magnitude = Math.min(
+    node.strength / (distance * distance + SOFTENING),
+    MAX_ACCELERATION,
+  );
+  return scale(delta, magnitude / distance);
+}
+
+/** Field strength (m/s²) at a position — for the debug readout. */
+export function gravityStrengthAt(position: Vec3, node: GravityNode): number {
+  return length(gravityAcceleration(position, node));
+}

@@ -23,6 +23,7 @@ import {
 import {
   accentMaterial,
   panelMaterial,
+  labelMaterial,
   signMaterial,
   surfaceMaterial,
   DIRECTIONS,
@@ -365,6 +366,26 @@ export class WorldBuilder {
     const basis = new THREE.Matrix4().makeBasis(planeX, planeY, planeZ);
     sign.quaternion.setFromRotationMatrix(basis);
     this.group.add(sign);
+  }
+
+  /**
+   * A section-name label on a wall. `face` says which wall it sits on
+   * (e.g. 'nz' = the wall in the -Z direction, label facing +Z into room).
+   */
+  label(text: string, position: Vec3, face: FaceId, accent: number, width = 5.5): void {
+    const frame = FACE_FRAMES[face];
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, width * 0.1875),
+      labelMaterial(text, accent),
+    );
+    plane.position.set(position.x, position.y, position.z);
+    const planeZ = axisUnitVec(frame.axis, -frame.sign);
+    const planeY = axisUnitVec(frame.vAxis, 1);
+    const planeX = new THREE.Vector3().crossVectors(planeY, planeZ);
+    plane.quaternion.setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(planeX, planeY, planeZ),
+    );
+    this.group.add(plane);
   }
 
   /**

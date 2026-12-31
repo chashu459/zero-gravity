@@ -23,6 +23,7 @@ export type InputAction =
   | 'rollLeft'
   | 'rollRight'
   | 'brake'
+  | 'interact'
   | 'toggleDebug'
   | 'resetPlayer';
 
@@ -38,6 +39,7 @@ export const INPUT_ACTIONS: readonly InputAction[] = [
   'rollLeft',
   'rollRight',
   'brake',
+  'interact',
   'resetPlayer',
   'toggleDebug',
 ];
@@ -52,6 +54,7 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   rollLeft: 'Roll left',
   rollRight: 'Roll right',
   brake: 'Brake (hold)',
+  interact: 'Retrieve salvage',
   resetPlayer: 'Reset to spawn',
   toggleDebug: 'Show / hide panel',
 };
@@ -70,7 +73,7 @@ export interface BindingPreset {
 }
 
 /**
- * Preset 1 (default): Shift is the main engine. WASD + arrow keys cover
+ * Alternate preset: Shift is the main engine. WASD + arrow keys cover
  * the side thrusters (head/feet/left/right), C thrusts backward, and
  * Space is the brake — the big key stops you.
  */
@@ -88,41 +91,43 @@ export const SHIFT_FORWARD_PRESET: BindingPreset = {
     rollLeft: ['KeyQ'],
     rollRight: ['KeyE'],
     brake: ['Space'],
+    interact: ['KeyF'],
     toggleDebug: ['Backquote'],
     resetPlayer: ['KeyR'],
   },
 };
 
 /**
- * Preset 2: W/S fly forward/backward like a conventional game. Side
- * thrusters are A/D + arrow keys (arrows also cover head/feet), and Space
- * still stops you.
+ * Preset 2 (default): the conventional scheme — WASD thrusts
+ * forward/back/left/right, Space/Ctrl thrusts toward head/feet, Q/E
+ * rolls, Shift brakes.
  */
 export const W_FORWARD_PRESET: BindingPreset = {
   id: 'w-forward',
   label: 'W forward',
-  description: 'W/S = forward/back, A/D + arrows = side thrusters, Space = stop',
+  description: 'WASD = thrust, Space/Ctrl = head/feet, Q/E = roll, Shift = brake',
   bindings: {
-    thrustForward: ['KeyW'],
-    thrustBackward: ['KeyS', 'KeyC'],
-    thrustHead: ['ArrowUp'],
-    thrustFeet: ['ArrowDown'],
+    thrustForward: ['KeyW', 'ArrowUp'],
+    thrustBackward: ['KeyS', 'ArrowDown'],
+    thrustHead: ['Space'],
+    thrustFeet: ['ControlLeft', 'ControlRight'],
     thrustLeft: ['KeyA', 'ArrowLeft'],
     thrustRight: ['KeyD', 'ArrowRight'],
     rollLeft: ['KeyQ'],
     rollRight: ['KeyE'],
-    brake: ['Space'],
+    brake: ['ShiftLeft', 'ShiftRight'],
+    interact: ['KeyF'],
     toggleDebug: ['Backquote'],
     resetPlayer: ['KeyR'],
   },
 };
 
 export const BINDING_PRESETS: readonly BindingPreset[] = [
-  SHIFT_FORWARD_PRESET,
   W_FORWARD_PRESET,
+  SHIFT_FORWARD_PRESET,
 ];
 
-export const DEFAULT_BINDINGS: KeyBindings = SHIFT_FORWARD_PRESET.bindings;
+export const DEFAULT_BINDINGS: KeyBindings = W_FORWARD_PRESET.bindings;
 
 export function cloneBindings(bindings: KeyBindings): KeyBindings {
   const copy = {} as Record<InputAction, string[]>;
@@ -246,6 +251,7 @@ export function controlReference(
     { keys: pair('thrustLeft', 'thrustRight'), action: 'Thrust left / right' },
     { keys: pair('rollLeft', 'rollRight'), action: 'Roll left / right' },
     { keys: `${formatBinding(bindings, 'brake')} (hold)`, action: 'Brake — kill velocity, any facing' },
+    { keys: formatBinding(bindings, 'interact'), action: 'Retrieve salvage (when prompted)' },
     { keys: formatBinding(bindings, 'resetPlayer'), action: 'Reset to spawn' },
     { keys: formatBinding(bindings, 'toggleDebug'), action: 'Show / hide tuning + controls panel' },
     { keys: 'Esc', action: 'Release mouse / pause' },
@@ -254,7 +260,7 @@ export function controlReference(
 
 // v2: presets + dual slots replaced the single-binding scheme; old saved
 // bindings are intentionally not carried over.
-const STORAGE_KEY = 'zero-gravity-prototype:key-bindings:v2';
+const STORAGE_KEY = 'zero-gravity-prototype:key-bindings:v3';
 
 /** Loads persisted custom bindings, falling back to defaults per action. */
 export function loadBindings(): KeyBindings {
