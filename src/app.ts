@@ -109,6 +109,8 @@ export class App {
   /** Latest authoritative self state from the server (render target). */
   private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
   private stunnedUntil = 0;
+  private cameraFlipped = false;
+  private lookBackWasDown = false;
   private readonly tractorBeams = new Map<string, THREE.Group>();
 
   private accumulator = 0;
@@ -563,7 +565,12 @@ export class App {
 
     const banner = document.querySelector('#stunned-banner');
     if (banner) banner.classList.toggle('hidden', performance.now() >= this.stunnedUntil);
-    const lookingBack = locked && this.input.isActionDown('lookBack');
+    const lookBackDown = locked && this.input.isActionDown('lookBack');
+    if (lookBackDown && !this.lookBackWasDown) {
+      this.cameraFlipped = !this.cameraFlipped;
+    }
+    this.lookBackWasDown = lookBackDown;
+    const lookingBack = this.cameraFlipped;
     syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView, lookingBack);
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);

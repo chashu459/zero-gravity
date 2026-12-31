@@ -57,7 +57,7 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   rollRight: 'Roll right',
   brake: 'Brake (hold)',
   interact: 'Grab / release salvage',
-  lookBack: 'Look back (hold)',
+  lookBack: 'Flip camera around',
   resetPlayer: 'Reset to spawn',
   toggleDebug: 'Show / hide panel',
 };
@@ -257,7 +257,7 @@ export function controlReference(
     { keys: pair('rollLeft', 'rollRight'), action: 'Roll left / right' },
     { keys: `${formatBinding(bindings, 'brake')} (hold)`, action: 'Brake — kill your own momentum (gravity still pulls)' },
     { keys: formatBinding(bindings, 'interact'), action: 'Grab / release salvage (or hold mouse)' },
-    { keys: `${formatBinding(bindings, 'lookBack')} (hold)`, action: 'Look back (rear view)' },
+    { keys: formatBinding(bindings, 'lookBack'), action: 'Flip camera around (toggle rear view)' },
     { keys: formatBinding(bindings, 'resetPlayer'), action: 'Reset to spawn' },
     { keys: formatBinding(bindings, 'toggleDebug'), action: 'Show / hide tuning + controls panel' },
     { keys: 'Esc', action: 'Release mouse / pause' },
