@@ -10,9 +10,10 @@
  */
 
 import { projectDirection } from '../camera/firstPersonCamera';
+import { BUILD_STAMP } from '../config/buildInfo';
 import type { MovementConfig } from '../config/movementConfig';
 import { dot, length, scale, type Vec3 } from '../core/vec3';
-import { CONTROL_REFERENCE } from '../input/bindings';
+import { controlReference, type KeyBindings } from '../input/bindings';
 import { playerBasis, type PlayerState } from '../player/playerState';
 
 const fmt = (value: number, digits = 1): string =>
@@ -35,11 +36,20 @@ export class Hud {
   private readonly prograde = mustQuery<HTMLDivElement>('#prograde');
   private readonly retrograde = mustQuery<HTMLDivElement>('#retrograde');
 
-  constructor() {
-    const controlsHtml = CONTROL_REFERENCE.map(
-      (entry) =>
-        `<div class="control-row"><kbd>${entry.keys}</kbd><span>${entry.action}</span></div>`,
-    ).join('');
+  constructor(bindings: KeyBindings) {
+    this.refreshControls(bindings);
+    const stamp = document.querySelector('#build-stamp');
+    if (stamp) stamp.textContent = BUILD_STAMP;
+  }
+
+  /** Re-renders the control reference from the live bindings. */
+  refreshControls(bindings: KeyBindings): void {
+    const controlsHtml = controlReference(bindings)
+      .map(
+        (entry) =>
+          `<div class="control-row"><kbd>${entry.keys}</kbd><span>${entry.action}</span></div>`,
+      )
+      .join('');
     mustQuery('#hud-controls').innerHTML = controlsHtml;
     mustQuery('#overlay-controls').innerHTML = controlsHtml;
   }

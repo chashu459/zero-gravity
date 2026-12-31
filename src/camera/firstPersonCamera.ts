@@ -13,7 +13,9 @@ import { dot, type Vec3 } from '../core/vec3';
 import { playerBasis, type PlayerState } from '../player/playerState';
 
 export function createFirstPersonCamera(fieldOfViewDeg: number): THREE.PerspectiveCamera {
-  const camera = new THREE.PerspectiveCamera(fieldOfViewDeg, 1, 0.05, 300);
+  // Near/far kept tight for depth-buffer precision (z-fighting headroom);
+  // the whole environment fits well inside 180 m from any interior point.
+  const camera = new THREE.PerspectiveCamera(fieldOfViewDeg, 1, 0.1, 180);
   // Three.js cameras look down local -Z with local +Y toward the top of
   // the head — exactly the player-local convention, so the quaternion
   // transfers directly with no axis conversion.

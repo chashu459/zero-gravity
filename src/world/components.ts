@@ -291,12 +291,15 @@ export class WorldBuilder {
     const innerFaceCoord =
       (centerCoords[frame.axis] ?? 0) + frame.sign * ((sizeCoords[frame.axis] ?? 0) / 2);
     const bar = 0.18;
-    const depth = 0.1;
+    // Trim protrudes 0.12 into the room and embeds 0.06 into the wall.
+    // Ending exactly flush with the wall face caused z-fighting flicker.
+    const depth = 0.18;
+    const embed = 0.06;
 
     const addTrim = (uCenter: number, vCenter: number, uSize: number, vSize: number) => {
       const c: [number, number, number] = [...centerCoords];
       const s: [number, number, number] = [depth, depth, depth];
-      c[frame.axis] = innerFaceCoord - frame.sign * (depth / 2);
+      c[frame.axis] = innerFaceCoord - frame.sign * (depth / 2 - embed);
       c[frame.uAxis] = (centerCoords[frame.uAxis] ?? 0) + uCenter;
       c[frame.vAxis] = (centerCoords[frame.vAxis] ?? 0) + vCenter;
       s[frame.axis] = depth;
@@ -324,7 +327,7 @@ export class WorldBuilder {
       signMaterial(identity, opening.signRotation ?? 0),
     );
     const pos: [number, number, number] = [...centerCoords];
-    pos[frame.axis] = innerFaceCoord - frame.sign * 0.03;
+    pos[frame.axis] = innerFaceCoord - frame.sign * 0.07;
     pos[frame.uAxis] = (centerCoords[frame.uAxis] ?? 0) + signU;
     pos[frame.vAxis] = (centerCoords[frame.vAxis] ?? 0) + opening.v;
     sign.position.set(pos[0], pos[1], pos[2]);
@@ -353,6 +356,11 @@ export class WorldBuilder {
       spec.center.z,
     ];
 
+    // Tunnel walls sit slightly outside the nominal cross-section. Without
+    // this clearance their inner surfaces are exactly coplanar with the
+    // opening reveal in the room walls at each end, which z-fights
+    // (visible as flashing door frames). The 4 cm step reads as a frame.
+    const clearance = 0.04;
     const addWall = (
       offsetAxis: AxisIndex,
       sign: 1 | -1,
@@ -362,7 +370,8 @@ export class WorldBuilder {
       const c: [number, number, number] = [...centerCoords];
       const s: [number, number, number] = [t, t, t];
       const otherAxis = offsetAxis === uAxis ? vAxis : uAxis;
-      c[offsetAxis] = (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + t / 2);
+      c[offsetAxis] =
+        (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + clearance + t / 2);
       s[spec.axis] = spec.length;
       s[offsetAxis] = t;
       s[otherAxis] = spanSize;
@@ -370,17 +379,18 @@ export class WorldBuilder {
       this.box(fromAxes(c), fromAxes(s), identity.wall, { edges: false });
     };
 
-    addWall(uAxis, 1, spec.width, spec.height + 2 * t);
-    addWall(uAxis, -1, spec.width, spec.height + 2 * t);
-    addWall(vAxis, 1, spec.height, spec.width);
-    addWall(vAxis, -1, spec.height, spec.width);
+    addWall(uAxis, 1, spec.width, spec.height + 2 * t + 2 * clearance);
+    addWall(uAxis, -1, spec.width, spec.height + 2 * t + 2 * clearance);
+    addWall(vAxis, 1, spec.height, spec.width + 2 * clearance);
+    addWall(vAxis, -1, spec.height, spec.width + 2 * clearance);
 
-    // Guide strips on all four walls.
+    // Guide strips on all four walls, embedded slightly into the wall.
     const strip = 0.12;
     const addStrip = (offsetAxis: AxisIndex, sign: 1 | -1, crossSize: number) => {
       const c: [number, number, number] = [...centerCoords];
       const s: [number, number, number] = [strip, strip, strip];
-      c[offsetAxis] = (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 - 0.02);
+      c[offsetAxis] =
+        (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + clearance - 0.01);
       s[spec.axis] = spec.length;
       s[offsetAxis] = 0.05;
       const otherAxis = offsetAxis === uAxis ? vAxis : uAxis;

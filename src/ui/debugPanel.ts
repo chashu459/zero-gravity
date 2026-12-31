@@ -1,12 +1,21 @@
 /**
- * Runtime tuning panel. Every movement parameter can be adjusted live —
- * no source edits, no restart. Changes persist to localStorage (see
- * movementConfig.ts). Toggle with the ` key; press Esc to release the
- * mouse so the sliders can be dragged.
+ * Runtime tuning + controls panel. Every movement parameter can be adjusted
+ * live and every key can be rebound — no source edits, no restart. Changes
+ * persist to localStorage (see movementConfig.ts / bindings.ts). Toggle
+ * with the panel key (` by default); press Esc to release the mouse so the
+ * sliders and binding buttons can be used.
  */
 
+import { BUILD_STAMP } from '../config/buildInfo';
 import type { MovementConfig } from '../config/movementConfig';
 import { length } from '../core/vec3';
+import {
+  ACTION_LABELS,
+  formatBinding,
+  INPUT_ACTIONS,
+  type InputAction,
+  type KeyBindings,
+} from '../input/bindings';
 import { playerBasis, type PlayerState } from '../player/playerState';
 import { fmtVec } from './hud';
 
@@ -82,34 +91,46 @@ export interface DebugPanelCallbacks {
   onConfigChange: () => void;
   onResetPlayer: () => void;
   onResetDefaults: () => void;
+  /** code = null means unbind the action. */
+  onRebind: (action: InputAction, code: string | null) => void;
+  onResetControls: () => void;
 }
 
 export class DebugPanel {
   private readonly readouts: HTMLDivElement;
   private readonly inputs = new Map<SliderSpec['key'], HTMLInputElement>();
   private readonly valueLabels = new Map<SliderSpec['key'], HTMLSpanElement>();
+  private readonly bindingButtons = new Map<InputAction, HTMLButtonElement>();
   private readonly uncappedCheckbox: HTMLInputElement;
+  private bindings: KeyBindings;
+  private capturingAction: InputAction | null = null;
 
   constructor(
     private readonly container: HTMLElement,
     private readonly config: MovementConfig,
+    bindings: KeyBindings,
     private readonly callbacks: DebugPanelCallbacks,
   ) {
+    this.bindings = bindings;
     container.innerHTML = `
       <div class="debug-header">
-        <h2>Movement tuning</h2>
-        <span class="debug-hint">\` toggles · Esc releases mouse</span>
+        <h2>Tuning + controls</h2>
+        <span class="debug-hint">Esc releases mouse</span>
       </div>
       <div class="debug-sliders"></div>
       <label class="debug-checkbox">
         <input type="checkbox" id="uncapped-max-speed" />
         <span>No max-speed cap</span>
       </label>
+      <div class="debug-section-title">Controls — click a binding, press a key</div>
+      <div class="debug-bindings"></div>
       <div class="debug-readouts mono"></div>
       <div class="debug-buttons">
-        <button type="button" id="debug-reset-player">Reset position (R)</button>
-        <button type="button" id="debug-reset-defaults">Reset defaults</button>
+        <button type="button" id="debug-reset-player">Reset position</button>
+        <button type="button" id="debug-reset-defaults">Reset tuning</button>
+        <button type="button" id="debug-reset-controls">Reset controls</button>
       </div>
+      <div class="build-stamp">${BUILD_STAMP}</div>
     `;
 
     const slidersContainer = container.querySelector('.debug-sliders');
@@ -146,18 +167,81 @@ export class DebugPanel {
       this.callbacks.onConfigChange();
     });
 
-    container
-      .querySelector('#debug-reset-player')
-      ?.addEventListener('click', () => this.callbacks.onResetPlayer());
-    container
-      .querySelector('#debug-reset-defaults')
-      ?.addEventListener('click', () => this.callbacks.onResetDefaults());
+    const bindingsContainer = container.querySelector('.debug-bindings');
+    if (!bindingsContainer) throw new Error('Debug bindings container missing');
+    for (const action of INPUT_ACTIONS) {
+      const row = document.createElement('div');
+      row.className = 'binding-row';
+      const label = document.createElement('span');
+      label.textContent = ACTION_LABELS[action];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'binding-button';
+      button.dataset['action'] = action;
+      button.addEventListener('click', () => this.startCapture(action));
+      row.append(label, button);
+      bindingsContainer.appendChild(row);
+      this.bindingButtons.set(action, button);
+    }
+    // Capture phase + stopPropagation so the key being bound does not also
+    // trigger its current action (thrust, panel toggle, reset, ...).
+    window.addEventListener('keydown', this.handleCaptureKeyDown, true);
+
+    const wireButton = (selector: string, handler: () => void) => {
+      container.querySelector<HTMLButtonElement>(selector)?.addEventListener('click', (event) => {
+        handler();
+        // Keep Space/Enter from re-triggering the button while flying.
+        (event.currentTarget as HTMLButtonElement).blur();
+      });
+    };
+    wireButton('#debug-reset-player', () => this.callbacks.onResetPlayer());
+    wireButton('#debug-reset-defaults', () => this.callbacks.onResetDefaults());
+    wireButton('#debug-reset-controls', () => this.callbacks.onResetControls());
 
     const readouts = container.querySelector('.debug-readouts');
     if (!readouts) throw new Error('Debug readouts missing');
     this.readouts = readouts as HTMLDivElement;
 
     this.refresh();
+    this.refreshBindings(bindings);
+  }
+
+  private startCapture(action: InputAction): void {
+    this.capturingAction = action;
+    this.refreshBindings(this.bindings);
+  }
+
+  private readonly handleCaptureKeyDown = (event: KeyboardEvent): void => {
+    if (!this.capturingAction) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const action = this.capturingAction;
+    this.capturingAction = null;
+    this.bindingButtons.get(action)?.blur();
+    if (event.code === 'Escape') {
+      this.refreshBindings(this.bindings); // cancelled
+    } else if (event.code === 'Backspace' || event.code === 'Delete') {
+      this.callbacks.onRebind(action, null);
+    } else {
+      this.callbacks.onRebind(action, event.code);
+    }
+  };
+
+  /** Syncs binding buttons from the live bindings. */
+  refreshBindings(bindings: KeyBindings): void {
+    this.bindings = bindings;
+    for (const action of INPUT_ACTIONS) {
+      const button = this.bindingButtons.get(action);
+      if (!button) continue;
+      if (this.capturingAction === action) {
+        button.textContent = 'Press a key… (Esc cancels, ⌫ unbinds)';
+        button.classList.add('capturing');
+      } else {
+        button.textContent = formatBinding(bindings, action);
+        button.classList.remove('capturing');
+        button.classList.toggle('unbound', bindings[action].length === 0);
+      }
+    }
   }
 
   /** Syncs all controls from the config (e.g. after resetting defaults). */

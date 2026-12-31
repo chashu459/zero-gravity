@@ -177,7 +177,14 @@ export function signMaterial(
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: false });
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: false,
+    // Belt-and-braces against z-fighting with the wall behind the sign.
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
   signCache.set(key, material);
   return material;
 }

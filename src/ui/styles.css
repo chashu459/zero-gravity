@@ -395,3 +395,63 @@ kbd {
     width: 260px;
   }
 }
+
+/* Controls rebinding */
+
+.debug-section-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  border-top: 1px solid var(--panel-border);
+  padding-top: 10px;
+  margin-bottom: 8px;
+}
+
+.binding-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2.5px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.binding-button {
+  min-width: 118px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.binding-button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.binding-button.capturing {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.binding-button.unbound {
+  color: #f0a35e;
+  border-color: rgba(240, 163, 94, 0.5);
+}
+
+.build-stamp {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  margin-top: 10px;
+  opacity: 0.75;
+}
+
+#overlay-card .build-stamp {
+  margin-top: 14px;
+}

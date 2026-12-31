@@ -23,7 +23,7 @@ export class InputManager {
 
   constructor(
     private readonly lockElement: HTMLElement,
-    private readonly bindings: KeyBindings = DEFAULT_BINDINGS,
+    private bindings: KeyBindings = DEFAULT_BINDINGS,
     private readonly callbacks: InputCallbacks = {},
   ) {
     window.addEventListener('keydown', this.handleKeyDown);
@@ -43,6 +43,12 @@ export class InputManager {
 
   get isPointerLocked(): boolean {
     return this.locked;
+  }
+
+  /** Replaces the active bindings (custom controls). Takes effect immediately. */
+  setBindings(bindings: KeyBindings): void {
+    this.bindings = bindings;
+    this.pressedCodes.clear();
   }
 
   requestPointerLock(): void {

@@ -21,6 +21,16 @@ import {
   saveMovementConfig,
   type MovementConfig,
 } from './config/movementConfig';
+import {
+  clearSavedBindings,
+  cloneBindings,
+  DEFAULT_BINDINGS,
+  loadBindings,
+  rebindAction,
+  saveBindings,
+  unbindAction,
+  type KeyBindings,
+} from './input/bindings';
 import { InputManager } from './input/inputManager';
 import { stepMovement } from './physics/movement';
 import {
@@ -39,6 +49,7 @@ export class App {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly colliders: ReturnType<typeof buildScene>['colliders'];
   private readonly config: MovementConfig;
+  private bindings: KeyBindings;
   private readonly player: PlayerState;
   private readonly input: InputManager;
   private readonly hud: Hud;
@@ -50,6 +61,7 @@ export class App {
 
   constructor(container: HTMLElement) {
     this.config = loadMovementConfig();
+    this.bindings = loadBindings();
     this.player = createPlayerState();
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -63,10 +75,10 @@ export class App {
     this.colliders = built.colliders;
     this.camera = createFirstPersonCamera(this.config.fieldOfView);
 
-    this.hud = new Hud();
+    this.hud = new Hud(this.bindings);
     const debugContainer = document.querySelector<HTMLElement>('#debug-panel');
     if (!debugContainer) throw new Error('Debug panel container missing');
-    this.debugPanel = new DebugPanel(debugContainer, this.config, {
+    this.debugPanel = new DebugPanel(debugContainer, this.config, this.bindings, {
       onConfigChange: () => saveMovementConfig(this.config),
       onResetPlayer: () => resetPlayerState(this.player),
       onResetDefaults: () => {
@@ -74,9 +86,22 @@ export class App {
         clearSavedMovementConfig();
         this.debugPanel.refresh();
       },
+      onRebind: (action, code) => {
+        this.bindings =
+          code === null
+            ? unbindAction(this.bindings, action)
+            : rebindAction(this.bindings, action, code);
+        this.applyBindings();
+        saveBindings(this.bindings);
+      },
+      onResetControls: () => {
+        this.bindings = cloneBindings(DEFAULT_BINDINGS);
+        this.applyBindings();
+        clearSavedBindings();
+      },
     });
 
-    this.input = new InputManager(this.renderer.domElement, undefined, {
+    this.input = new InputManager(this.renderer.domElement, this.bindings, {
       onToggleDebug: () => this.debugPanel.toggle(),
       onResetPlayer: () => resetPlayerState(this.player),
       onPointerLockChange: (locked) => this.hud.setPointerLocked(locked),
@@ -101,11 +126,19 @@ export class App {
         config: this.config,
         renderer: this.renderer,
         scene: this.scene,
+        getBindings: () => this.bindings,
         reset: () => resetPlayerState(this.player),
       };
     }
 
     requestAnimationFrame(this.frame);
+  }
+
+  /** Pushes current bindings to input, panel, and HUD reference. */
+  private applyBindings(): void {
+    this.input.setBindings(this.bindings);
+    this.debugPanel.refreshBindings(this.bindings);
+    this.hud.refreshControls(this.bindings);
   }
 
   private readonly handleResize = (): void => {

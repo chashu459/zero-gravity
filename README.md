@@ -37,14 +37,22 @@ releases the mouse and pauses.
 | Input | Action |
 |---|---|
 | Mouse | Look — yaw/pitch about your own head/right axes |
-| `Q` / `E` | Roll left / right |
-| `W` / `S` | Thrust forward / backward |
+| `Space` / `Ctrl` (or `C`) | Thrust forward / backward |
+| `W` / `S` | Thrust toward head / toward feet |
 | `A` / `D` | Thrust left / right |
-| `Space` / `Ctrl` (or `C`) | Thrust toward head / toward feet |
+| `Q` / `E` | Roll left / right |
 | `Shift` (hold) | Brake — kills velocity regardless of facing |
 | `R` | Reset to spawn |
-| `` ` `` | Show/hide the tuning panel |
+| `` ` `` | Show/hide the tuning + controls panel |
 | `Esc` | Release mouse / pause |
+
+**Controls are customizable:** open the panel (`` ` ``), press `Esc` to
+release the mouse, click any binding, and press a key. `Esc` cancels a
+rebind, `Backspace` unbinds. Binding a key that's already in use steals it
+from its previous action (which shows as "Unbound" until rebound), so a key
+never does two things. Custom bindings persist in `localStorage`;
+"Reset controls" restores the defaults above. The HUD/overlay control
+reference always reflects the live bindings.
 
 Thrust is **acceleration**, not a velocity set: releasing the keys leaves you
 drifting at whatever velocity you built up. Braking removes speed along your
@@ -57,8 +65,8 @@ forward/right/head), a **prograde marker** (⊙, direction of travel) and a
 hand). Markers clamp to the screen edge when the direction is off-screen or
 behind you.
 
-Bindings live in `src/input/bindings.ts` (physical key codes, so layout is
-position-based). Edit that table to try another scheme.
+Binding defaults and the rebind/conflict logic live in
+`src/input/bindings.ts` (physical key codes, so layout is position-based).
 
 ## Tuning movement
 
@@ -161,8 +169,9 @@ Key separations:
 ## Known limitations
 
 - **Ctrl shortcuts:** `Ctrl+W` and friends are browser shortcuts that can't
-  be intercepted, so `C` is bound as an alternative feet-thrust key. Holding
-  Ctrl alone works fine.
+  be intercepted, so `C` is bound as an alternative backward-thrust key
+  (and everything is rebindable if Ctrl annoys you). Holding Ctrl alone
+  works fine.
 - **Pointer lock re-entry:** browsers throttle re-locking immediately after
   `Esc`; if a click doesn't capture, click again.
 - **No touch/gamepad controls** yet — mouse + keyboard only.
