@@ -26,9 +26,10 @@ import {
   cloneBindings,
   DEFAULT_BINDINGS,
   loadBindings,
-  rebindAction,
+  BINDING_PRESETS,
+  clearSlot,
+  rebindSlot,
   saveBindings,
-  unbindAction,
   type KeyBindings,
 } from './input/bindings';
 import { CollisionSound } from './audio/collisionSound';
@@ -92,11 +93,18 @@ export class App {
         clearSavedMovementConfig();
         this.debugPanel.refresh();
       },
-      onRebind: (action, code) => {
+      onRebind: (action, slot, code) => {
         this.bindings =
           code === null
-            ? unbindAction(this.bindings, action)
-            : rebindAction(this.bindings, action, code);
+            ? clearSlot(this.bindings, action, slot)
+            : rebindSlot(this.bindings, action, slot, code);
+        this.applyBindings();
+        saveBindings(this.bindings);
+      },
+      onSelectPreset: (presetId) => {
+        const preset = BINDING_PRESETS.find((entry) => entry.id === presetId);
+        if (!preset) return;
+        this.bindings = cloneBindings(preset.bindings);
         this.applyBindings();
         saveBindings(this.bindings);
       },

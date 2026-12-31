@@ -407,17 +407,57 @@ kbd {
 }
 
 .binding-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 84px 84px;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
   padding: 2.5px 0;
   font-size: 12.5px;
   color: var(--muted);
 }
 
+.debug-presets {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.preset-button {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 5px 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.preset-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--text);
+}
+
+.preset-button.active {
+  background: rgba(92, 141, 255, 0.28);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.preset-button:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.debug-preset-description {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
 .binding-button {
-  min-width: 118px;
+  min-width: 0;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text);
   border: 1px solid var(--panel-border);
@@ -442,6 +482,11 @@ kbd {
 .binding-button.unbound {
   color: #f0a35e;
   border-color: rgba(240, 163, 94, 0.5);
+}
+
+.binding-button.empty {
+  color: var(--muted);
+  border-style: dashed;
 }
 
 .build-stamp {

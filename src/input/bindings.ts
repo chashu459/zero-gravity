@@ -5,11 +5,12 @@
  * layout stays under the same fingers on AZERTY/Dvorak etc. Multiple codes
  * per action are allowed in the defaults (e.g. both Shift keys brake).
  *
- * Players can rebind every action from the debug panel (press `, Esc to
- * release the mouse, click a binding, press a key). Rebinding an action
- * replaces its codes with the single new key and removes that key from any
- * other action, so a key never triggers two actions. Custom bindings
- * persist in localStorage; "Reset controls" restores the defaults below.
+ * Two presets ship as starting points (Shift-forward, the default, and
+ * W-forward); rebinding anything switches to Custom. Each action has two
+ * key slots. Players rebind from the debug panel (press `, Esc to release
+ * the mouse, click a slot, press a key). Binding a key removes it from
+ * any other action, so a key never triggers two actions. Bindings persist
+ * in localStorage.
  */
 
 export type InputAction =
@@ -55,27 +56,73 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   toggleDebug: 'Show / hide panel',
 };
 
+/** Each action can have up to two keys bound. */
+export const MAX_KEYS_PER_ACTION = 2;
+
+export type BindingPresetId = 'shift-forward' | 'w-forward';
+export type BindingPresetSelection = BindingPresetId | 'custom';
+
+export interface BindingPreset {
+  id: BindingPresetId;
+  label: string;
+  description: string;
+  bindings: KeyBindings;
+}
+
 /**
- * Default scheme: Space thrusts forward (the big key is the main engine),
- * Ctrl/C thrusts backward, and W/S thrust toward head/feet — so the WASD
- * cluster covers the head/feet + left/right plane while Space/Ctrl cover
- * the forward/back axis.
+ * Preset 1 (default): Shift is the main engine. WASD + arrow keys cover
+ * the side thrusters (head/feet/left/right), C thrusts backward, and
+ * Space is the brake — the big key stops you.
  */
-export const DEFAULT_BINDINGS: KeyBindings = {
-  thrustForward: ['Space'],
-  // C is a fallback because Ctrl+W and friends are browser shortcuts that
-  // cannot be intercepted.
-  thrustBackward: ['ControlLeft', 'ControlRight', 'KeyC'],
-  thrustHead: ['KeyW'],
-  thrustFeet: ['KeyS'],
-  thrustLeft: ['KeyA'],
-  thrustRight: ['KeyD'],
-  rollLeft: ['KeyQ'],
-  rollRight: ['KeyE'],
-  brake: ['ShiftLeft', 'ShiftRight'],
-  toggleDebug: ['Backquote'],
-  resetPlayer: ['KeyR'],
+export const SHIFT_FORWARD_PRESET: BindingPreset = {
+  id: 'shift-forward',
+  label: 'Shift forward',
+  description: 'Shift = forward, C = back, WASD/arrows = side thrusters, Space = stop',
+  bindings: {
+    thrustForward: ['ShiftLeft', 'ShiftRight'],
+    thrustBackward: ['KeyC'],
+    thrustHead: ['KeyW', 'ArrowUp'],
+    thrustFeet: ['KeyS', 'ArrowDown'],
+    thrustLeft: ['KeyA', 'ArrowLeft'],
+    thrustRight: ['KeyD', 'ArrowRight'],
+    rollLeft: ['KeyQ'],
+    rollRight: ['KeyE'],
+    brake: ['Space'],
+    toggleDebug: ['Backquote'],
+    resetPlayer: ['KeyR'],
+  },
 };
+
+/**
+ * Preset 2: W/S fly forward/backward like a conventional game. Side
+ * thrusters are A/D + arrow keys (arrows also cover head/feet), and Space
+ * still stops you.
+ */
+export const W_FORWARD_PRESET: BindingPreset = {
+  id: 'w-forward',
+  label: 'W forward',
+  description: 'W/S = forward/back, A/D + arrows = side thrusters, Space = stop',
+  bindings: {
+    thrustForward: ['KeyW'],
+    thrustBackward: ['KeyS', 'KeyC'],
+    thrustHead: ['ArrowUp'],
+    thrustFeet: ['ArrowDown'],
+    thrustLeft: ['KeyA', 'ArrowLeft'],
+    thrustRight: ['KeyD', 'ArrowRight'],
+    rollLeft: ['KeyQ'],
+    rollRight: ['KeyE'],
+    brake: ['Space'],
+    toggleDebug: ['Backquote'],
+    resetPlayer: ['KeyR'],
+  },
+};
+
+export const BINDING_PRESETS: readonly BindingPreset[] = [
+  SHIFT_FORWARD_PRESET,
+  W_FORWARD_PRESET,
+];
+
+export const DEFAULT_BINDINGS: KeyBindings = SHIFT_FORWARD_PRESET.bindings;
 
 export function cloneBindings(bindings: KeyBindings): KeyBindings {
   const copy = {} as Record<InputAction, string[]>;
@@ -85,30 +132,49 @@ export function cloneBindings(bindings: KeyBindings): KeyBindings {
   return copy;
 }
 
+const sameCodes = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((code) => b.includes(code));
+
+/** Which preset the bindings match exactly, or 'custom' if neither. */
+export function detectPreset(bindings: KeyBindings): BindingPresetSelection {
+  for (const preset of BINDING_PRESETS) {
+    if (INPUT_ACTIONS.every((action) => sameCodes(bindings[action], preset.bindings[action]))) {
+      return preset.id;
+    }
+  }
+  return 'custom';
+}
+
 /**
- * Returns new bindings with `action` bound to exactly `code`, and `code`
- * removed from every other action (which may leave it unbound). Pure
- * function so the conflict rule is unit-testable.
+ * Returns new bindings with `code` in `action`'s slot (0 or 1), removed
+ * from every other action/slot so a key never triggers two actions.
+ * Empty slots are compacted away. Pure function for unit tests.
  */
-export function rebindAction(
+export function rebindSlot(
   bindings: KeyBindings,
   action: InputAction,
+  slot: number,
   code: string,
 ): KeyBindings {
   const next = cloneBindings(bindings);
   for (const other of INPUT_ACTIONS) {
-    if (other !== action) {
-      next[other] = next[other].filter((existing) => existing !== code);
-    }
+    next[other] = next[other].filter((existing) => existing !== code);
   }
-  next[action] = [code];
+  const codes = [...next[action]];
+  while (codes.length < slot) codes.push('');
+  codes[slot] = code;
+  next[action] = codes.filter(Boolean).slice(0, MAX_KEYS_PER_ACTION);
   return next;
 }
 
-/** Returns new bindings with `action` unbound. */
-export function unbindAction(bindings: KeyBindings, action: InputAction): KeyBindings {
+/** Returns new bindings with one slot of `action` cleared. */
+export function clearSlot(
+  bindings: KeyBindings,
+  action: InputAction,
+  slot: number,
+): KeyBindings {
   const next = cloneBindings(bindings);
-  next[action] = [];
+  next[action] = next[action].filter((_, index) => index !== slot);
   return next;
 }
 
@@ -186,7 +252,9 @@ export function controlReference(
   ];
 }
 
-const STORAGE_KEY = 'zero-gravity-prototype:key-bindings:v1';
+// v2: presets + dual slots replaced the single-binding scheme; old saved
+// bindings are intentionally not carried over.
+const STORAGE_KEY = 'zero-gravity-prototype:key-bindings:v2';
 
 /** Loads persisted custom bindings, falling back to defaults per action. */
 export function loadBindings(): KeyBindings {
@@ -199,7 +267,7 @@ export function loadBindings(): KeyBindings {
     for (const action of INPUT_ACTIONS) {
       const value = parsed[action];
       if (Array.isArray(value) && value.every((code) => typeof code === 'string')) {
-        bindings[action] = value;
+        bindings[action] = value.slice(0, MAX_KEYS_PER_ACTION);
       }
     }
   } catch {

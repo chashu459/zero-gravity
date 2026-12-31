@@ -10,7 +10,10 @@ import {
   playerBasis,
 } from '../src/player/playerState';
 
-const config: MovementConfig = { ...DEFAULT_MOVEMENT_CONFIG };
+const config: MovementConfig = {
+  ...DEFAULT_MOVEMENT_CONFIG,
+  acceleration: 9, // pinned: expectations below use a = 9 m/s²
+};
 const DT = 1 / 120;
 
 const intent = (partial: Partial<MovementIntent>): MovementIntent => ({

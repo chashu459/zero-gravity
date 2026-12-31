@@ -11,8 +11,12 @@ import type { MovementConfig } from '../config/movementConfig';
 import { length } from '../core/vec3';
 import {
   ACTION_LABELS,
-  formatBinding,
+  BINDING_PRESETS,
+  detectPreset,
+  formatKeyCode,
   INPUT_ACTIONS,
+  MAX_KEYS_PER_ACTION,
+  type BindingPresetId,
   type InputAction,
   type KeyBindings,
 } from '../input/bindings';
@@ -67,10 +71,10 @@ const SLIDERS: readonly SliderSpec[] = [
   {
     key: 'mouseSensitivity',
     label: 'Mouse sensitivity (rad/px)',
-    min: 0.0002,
+    min: 0.0001,
     max: 0.006,
-    step: 0.0001,
-    format: (v) => v.toFixed(4),
+    step: 0.00005,
+    format: (v) => v.toFixed(5),
   },
   {
     key: 'rollSpeed',
@@ -126,8 +130,9 @@ export interface DebugPanelCallbacks {
   onConfigChange: () => void;
   onResetPlayer: () => void;
   onResetDefaults: () => void;
-  /** code = null means unbind the action. */
-  onRebind: (action: InputAction, code: string | null) => void;
+  /** code = null means clear that slot. */
+  onRebind: (action: InputAction, slot: number, code: string | null) => void;
+  onSelectPreset: (preset: BindingPresetId) => void;
   onResetControls: () => void;
 }
 
@@ -135,11 +140,12 @@ export class DebugPanel {
   private readonly readouts: HTMLDivElement;
   private readonly inputs = new Map<SliderSpec['key'], HTMLInputElement>();
   private readonly valueLabels = new Map<SliderSpec['key'], HTMLSpanElement>();
-  private readonly bindingButtons = new Map<InputAction, HTMLButtonElement>();
+  private readonly bindingButtons = new Map<string, HTMLButtonElement>();
+  private readonly presetButtons = new Map<string, HTMLButtonElement>();
   private readonly uncappedCheckbox: HTMLInputElement;
   private muteCheckbox: HTMLInputElement | null = null;
   private bindings: KeyBindings;
-  private capturingAction: InputAction | null = null;
+  private capturing: { action: InputAction; slot: number } | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -164,7 +170,9 @@ export class DebugPanel {
       </label>
       <div class="debug-section-title">Surfaces</div>
       <div class="debug-legend"></div>
-      <div class="debug-section-title">Controls — click a binding, press a key</div>
+      <div class="debug-section-title">Controls — pick a preset, or click a slot to rebind</div>
+      <div class="debug-presets"></div>
+      <div class="debug-preset-description"></div>
       <div class="debug-bindings"></div>
       <div class="debug-readouts mono"></div>
       <div class="debug-buttons">
@@ -227,6 +235,31 @@ export class DebugPanel {
       this.muteCheckbox = muteCheckbox;
     }
 
+    const presetsContainer = container.querySelector('.debug-presets');
+    if (!presetsContainer) throw new Error('Debug presets container missing');
+    for (const preset of BINDING_PRESETS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'preset-button';
+      button.textContent = preset.label;
+      button.dataset['preset'] = preset.id;
+      button.addEventListener('click', () => {
+        this.callbacks.onSelectPreset(preset.id);
+        button.blur();
+      });
+      presetsContainer.appendChild(button);
+      this.presetButtons.set(preset.id, button);
+    }
+    const customButton = document.createElement('button');
+    customButton.type = 'button';
+    customButton.className = 'preset-button';
+    customButton.textContent = 'Custom';
+    customButton.dataset['preset'] = 'custom';
+    customButton.disabled = true;
+    customButton.title = 'Rebind any slot to make it custom';
+    presetsContainer.appendChild(customButton);
+    this.presetButtons.set('custom', customButton);
+
     const bindingsContainer = container.querySelector('.debug-bindings');
     if (!bindingsContainer) throw new Error('Debug bindings container missing');
     for (const action of INPUT_ACTIONS) {
@@ -234,14 +267,18 @@ export class DebugPanel {
       row.className = 'binding-row';
       const label = document.createElement('span');
       label.textContent = ACTION_LABELS[action];
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'binding-button';
-      button.dataset['action'] = action;
-      button.addEventListener('click', () => this.startCapture(action));
-      row.append(label, button);
+      row.appendChild(label);
+      for (let slot = 0; slot < MAX_KEYS_PER_ACTION; slot++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'binding-button';
+        button.dataset['action'] = action;
+        button.dataset['slot'] = String(slot);
+        button.addEventListener('click', () => this.startCapture(action, slot));
+        row.appendChild(button);
+        this.bindingButtons.set(`${action}:${slot}`, button);
+      }
       bindingsContainer.appendChild(row);
-      this.bindingButtons.set(action, button);
     }
     // Capture phase + stopPropagation so the key being bound does not also
     // trigger its current action (thrust, panel toggle, reset, ...).
@@ -266,40 +303,58 @@ export class DebugPanel {
     this.refreshBindings(bindings);
   }
 
-  private startCapture(action: InputAction): void {
-    this.capturingAction = action;
+  private startCapture(action: InputAction, slot: number): void {
+    this.capturing = { action, slot };
     this.refreshBindings(this.bindings);
   }
 
   private readonly handleCaptureKeyDown = (event: KeyboardEvent): void => {
-    if (!this.capturingAction) return;
+    if (!this.capturing) return;
     event.preventDefault();
     event.stopPropagation();
-    const action = this.capturingAction;
-    this.capturingAction = null;
-    this.bindingButtons.get(action)?.blur();
+    const { action, slot } = this.capturing;
+    this.capturing = null;
+    this.bindingButtons.get(`${action}:${slot}`)?.blur();
     if (event.code === 'Escape') {
       this.refreshBindings(this.bindings); // cancelled
     } else if (event.code === 'Backspace' || event.code === 'Delete') {
-      this.callbacks.onRebind(action, null);
+      this.callbacks.onRebind(action, slot, null);
     } else {
-      this.callbacks.onRebind(action, event.code);
+      this.callbacks.onRebind(action, slot, event.code);
     }
   };
 
-  /** Syncs binding buttons from the live bindings. */
+  /** Syncs preset selector + binding slots from the live bindings. */
   refreshBindings(bindings: KeyBindings): void {
     this.bindings = bindings;
+    const selection = detectPreset(bindings);
+    for (const [id, button] of this.presetButtons) {
+      button.classList.toggle('active', id === selection);
+    }
+    const description = this.container.querySelector('.debug-preset-description');
+    if (description) {
+      const preset = BINDING_PRESETS.find((entry) => entry.id === selection);
+      description.textContent = preset
+        ? preset.description
+        : 'Your own bindings (click a preset to go back)';
+    }
     for (const action of INPUT_ACTIONS) {
-      const button = this.bindingButtons.get(action);
-      if (!button) continue;
-      if (this.capturingAction === action) {
-        button.textContent = 'Press a key… (Esc cancels, ⌫ unbinds)';
-        button.classList.add('capturing');
-      } else {
-        button.textContent = formatBinding(bindings, action);
-        button.classList.remove('capturing');
-        button.classList.toggle('unbound', bindings[action].length === 0);
+      for (let slot = 0; slot < MAX_KEYS_PER_ACTION; slot++) {
+        const button = this.bindingButtons.get(`${action}:${slot}`);
+        if (!button) continue;
+        const capturing =
+          this.capturing?.action === action && this.capturing.slot === slot;
+        if (capturing) {
+          button.textContent = 'Press a key…';
+          button.classList.add('capturing');
+          button.classList.remove('unbound', 'empty');
+        } else {
+          const code = bindings[action][slot];
+          button.textContent = code ? formatKeyCode(code) : '+';
+          button.classList.remove('capturing');
+          button.classList.toggle('empty', !code);
+          button.classList.toggle('unbound', bindings[action].length === 0);
+        }
       }
     }
   }

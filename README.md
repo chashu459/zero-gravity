@@ -34,25 +34,32 @@ releases the mouse and pauses.
 
 ## Controls
 
+Two presets ship as starting points; rebinding anything switches to
+**Custom**. Default preset ("Shift forward"):
+
 | Input | Action |
 |---|---|
 | Mouse | Look — yaw/pitch about your own head/right axes |
-| `Space` / `Ctrl` (or `C`) | Thrust forward / backward |
-| `W` / `S` | Thrust toward head / toward feet |
-| `A` / `D` | Thrust left / right |
+| `Shift` / `C` | Thrust forward / backward |
+| `W`/`↑` / `S`/`↓` | Thrust toward head / toward feet |
+| `A`/`←` / `D`/`→` | Thrust left / right |
 | `Q` / `E` | Roll left / right |
-| `Shift` (hold) | Brake — kills velocity regardless of facing |
+| `Space` (hold) | Brake — kills velocity regardless of facing |
 | `R` | Reset to spawn |
 | `` ` `` | Show/hide the tuning + controls panel |
 | `Esc` | Release mouse / pause |
 
+The "W forward" preset instead puts forward/backward on `W`/`S` (side
+thrusters on `A`/`D` + arrows, arrows also cover head/feet, `Space` still
+stops).
+
 **Controls are customizable:** open the panel (`` ` ``), press `Esc` to
-release the mouse, click any binding, and press a key. `Esc` cancels a
-rebind, `Backspace` unbinds. Binding a key that's already in use steals it
-from its previous action (which shows as "Unbound" until rebound), so a key
-never does two things. Custom bindings persist in `localStorage`;
-"Reset controls" restores the defaults above. The HUD/overlay control
-reference always reflects the live bindings.
+release the mouse, pick a preset, or click either of an action's two key
+slots and press a key (two keys can be bound per action). `Esc` cancels a
+rebind, `Backspace` clears the slot. Binding a key that's already in use
+steals it from its previous action, so a key never does two things.
+Bindings persist in `localStorage`; the HUD/overlay control reference
+always reflects the live bindings.
 
 Thrust is **acceleration**, not a velocity set: releasing the keys leaves you
 drifting at whatever velocity you built up. Braking removes speed along your

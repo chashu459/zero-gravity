@@ -40,11 +40,11 @@ export interface MovementConfig {
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
-  acceleration: 9,
+  acceleration: 2,
   maxSpeed: 14,
   maxSpeedUncapped: false,
   brakeStrength: 16,
-  mouseSensitivity: 0.0021,
+  mouseSensitivity: 0.0005,
   rollSpeed: 1.7,
   fieldOfView: 75,
   playerRadius: 0.35,
@@ -57,7 +57,9 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
 /** Fixed simulation timestep. Rendering is decoupled from this. */
 export const FIXED_TIMESTEP = 1 / 120;
 
-const STORAGE_KEY = 'zero-gravity-prototype:movement-config:v1';
+// v2: defaults changed (acceleration 2, mouse sensitivity 0.0005) — old
+// saved tuning is intentionally not carried over so the new defaults apply.
+const STORAGE_KEY = 'zero-gravity-prototype:movement-config:v2';
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
