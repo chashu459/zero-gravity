@@ -9,8 +9,11 @@
  */
 
 export interface MovementConfig {
-  /** Thrust acceleration in m/s², applied along the thrust direction. */
-  acceleration: number;
+  /** Forward (primary propulsion) acceleration, m/s². Backward thrust
+   * uses 60% of this. */
+  forwardAcceleration: number;
+  /** Lateral/vertical adjustment-thruster acceleration, m/s². */
+  lateralAcceleration: number;
   /** Speed cap in m/s. Ignored when `maxSpeedUncapped` is true. */
   maxSpeed: number;
   /** When true, thrust can accelerate the player without a speed limit. */
@@ -56,14 +59,17 @@ export interface MovementConfig {
   salvageBounceScale: number;
   /** Ambient music volume, 0..1 (0 = off). */
   musicVolume: number;
-  /** Initial thrust impulse (m/s) when a thrust input begins. 0 = off. */
-  thrustImpulse: number;
+  /** Initial impulse (m/s) when forward thrust begins. 0 = off. */
+  forwardImpulse: number;
+  /** Initial impulse (m/s) when a lateral/vertical thruster begins. */
+  lateralImpulse: number;
   /** Camera/HUD/sound thrust feedback intensity, 0..2. */
   thrustFeedback: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
-  acceleration: 2,
+  forwardAcceleration: 3.2,
+  lateralAcceleration: 1.4,
   maxSpeed: 14,
   maxSpeedUncapped: false,
   brakeStrength: 16,
@@ -86,7 +92,8 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   salvageMassScale: 1,
   salvageBounceScale: 1,
   musicVolume: 0.35,
-  thrustImpulse: 0.3,
+  forwardImpulse: 0.45,
+  lateralImpulse: 0.12,
   thrustFeedback: 1,
 };
 
@@ -95,7 +102,7 @@ export const FIXED_TIMESTEP = 1 / 120;
 
 // v2: defaults changed (acceleration 2, mouse sensitivity 0.0005) — old
 // saved tuning is intentionally not carried over so the new defaults apply.
-const STORAGE_KEY = 'zero-gravity-prototype:movement-config:v2';
+const STORAGE_KEY = 'zero-gravity-prototype:movement-config:v3';
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
@@ -107,7 +114,8 @@ export function loadMovementConfig(): MovementConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return config;
     const parsed = JSON.parse(raw) as Partial<Record<keyof MovementConfig, unknown>>;
-    if (isFiniteNumber(parsed.acceleration)) config.acceleration = parsed.acceleration;
+    if (isFiniteNumber(parsed.forwardAcceleration)) config.forwardAcceleration = parsed.forwardAcceleration;
+    if (isFiniteNumber(parsed.lateralAcceleration)) config.lateralAcceleration = parsed.lateralAcceleration;
     if (isFiniteNumber(parsed.maxSpeed)) config.maxSpeed = parsed.maxSpeed;
     if (typeof parsed.maxSpeedUncapped === 'boolean') {
       config.maxSpeedUncapped = parsed.maxSpeedUncapped;
@@ -138,7 +146,8 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.salvageMassScale)) config.salvageMassScale = parsed.salvageMassScale;
     if (isFiniteNumber(parsed.salvageBounceScale)) config.salvageBounceScale = parsed.salvageBounceScale;
     if (isFiniteNumber(parsed.musicVolume)) config.musicVolume = parsed.musicVolume;
-    if (isFiniteNumber(parsed.thrustImpulse)) config.thrustImpulse = parsed.thrustImpulse;
+    if (isFiniteNumber(parsed.forwardImpulse)) config.forwardImpulse = parsed.forwardImpulse;
+    if (isFiniteNumber(parsed.lateralImpulse)) config.lateralImpulse = parsed.lateralImpulse;
     if (isFiniteNumber(parsed.thrustFeedback)) config.thrustFeedback = parsed.thrustFeedback;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.

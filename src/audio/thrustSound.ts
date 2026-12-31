@@ -32,8 +32,10 @@ export class ThrustSound {
     if (this.context.state === 'suspended') void this.context.resume();
   }
 
-  playThrust(intensity: number): void {
-    this.play(intensity, 520, 880, 0.16);
+  /** prominence 1 = forward engine, ~0.3 = side adjustment thruster. */
+  playThrust(intensity: number, prominence = 1): void {
+    const p = Math.max(0.15, Math.min(1, prominence));
+    this.play(intensity * (0.35 + 0.65 * p), 380 + 220 * p, 560 + 420 * p, 0.12 + 0.06 * p);
   }
 
   playBrake(intensity: number): void {

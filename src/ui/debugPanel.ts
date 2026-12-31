@@ -26,7 +26,8 @@ import { fmtVec } from './hud';
 
 interface SliderSpec {
   key:
-    | 'acceleration'
+    | 'forwardAcceleration'
+    | 'lateralAcceleration'
     | 'maxSpeed'
     | 'brakeStrength'
     | 'mouseSensitivity'
@@ -43,7 +44,8 @@ interface SliderSpec {
     | 'salvageMassScale'
     | 'salvageBounceScale'
     | 'musicVolume'
-    | 'thrustImpulse'
+    | 'forwardImpulse'
+    | 'lateralImpulse'
     | 'thrustFeedback';
   label: string;
   min: number;
@@ -54,10 +56,18 @@ interface SliderSpec {
 
 const SLIDERS: readonly SliderSpec[] = [
   {
-    key: 'acceleration',
-    label: 'Acceleration (m/s²)',
+    key: 'forwardAcceleration',
+    label: 'Forward acceleration (m/s²)',
     min: 0,
-    max: 30,
+    max: 12,
+    step: 0.1,
+    format: (v) => v.toFixed(1),
+  },
+  {
+    key: 'lateralAcceleration',
+    label: 'Side/vertical acceleration (m/s²)',
+    min: 0,
+    max: 8,
     step: 0.1,
     format: (v) => v.toFixed(1),
   },
@@ -182,11 +192,19 @@ const SLIDERS: readonly SliderSpec[] = [
     format: (v) => `${Math.round(v * 100)}%`,
   },
   {
-    key: 'thrustImpulse',
-    label: 'Initial thrust impulse (m/s)',
+    key: 'forwardImpulse',
+    label: 'Forward initial impulse (m/s)',
     min: 0,
-    max: 1,
+    max: 1.2,
     step: 0.05,
+    format: (v) => v.toFixed(2),
+  },
+  {
+    key: 'lateralImpulse',
+    label: 'Side/vertical initial impulse (m/s)',
+    min: 0,
+    max: 0.6,
+    step: 0.02,
     format: (v) => v.toFixed(2),
   },
   {

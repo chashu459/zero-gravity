@@ -204,7 +204,8 @@ function sanitizeConfig(raw) {
   if (!raw || typeof raw !== 'object') return { ...d };
   return {
     ...d,
-    acceleration: clamp(raw.acceleration, 0.1, 20, d.acceleration),
+    forwardAcceleration: clamp(raw.forwardAcceleration, 0.1, 12, d.forwardAcceleration),
+    lateralAcceleration: clamp(raw.lateralAcceleration, 0.1, 8, d.lateralAcceleration),
     maxSpeed: clamp(raw.maxSpeed, 1, 60, d.maxSpeed),
     maxSpeedUncapped: raw.maxSpeedUncapped === true,
     brakeStrength: clamp(raw.brakeStrength, 0.5, 60, d.brakeStrength),
@@ -218,7 +219,8 @@ function sanitizeConfig(raw) {
     stunThreshold: clamp(raw.stunThreshold, 0.5, 10, d.stunThreshold),
     salvageMassScale: clamp(raw.salvageMassScale, 0.2, 3, d.salvageMassScale),
     salvageBounceScale: clamp(raw.salvageBounceScale, 0, 2, d.salvageBounceScale),
-    thrustImpulse: clamp(raw.thrustImpulse, 0, 1, d.thrustImpulse),
+    forwardImpulse: clamp(raw.forwardImpulse, 0, 1.2, d.forwardImpulse),
+    lateralImpulse: clamp(raw.lateralImpulse, 0, 0.6, d.lateralImpulse),
     stunDurationScale: clamp(raw.stunDurationScale, 0, 1, d.stunDurationScale),
   };
 }

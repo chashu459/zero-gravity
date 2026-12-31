@@ -63,6 +63,28 @@ export function thrustKickDirection(
   return magnitude > 0 ? scale(local, 1 / magnitude) : null;
 }
 
+/** Weighted initial-impulse vector (local space, m/s) for newly-activated
+ * axes: forward gets the strong primary kick, lateral/vertical the small
+ * adjustment kick, backward 60% of forward. Total magnitude is capped at
+ * the forward impulse so diagonals don't multiply it. */
+export function thrustKickVector(
+  prev: { forward: number; right: number; head: number },
+  intent: { forward: number; right: number; head: number },
+  config: MovementConfig,
+): Vec3 | null {
+  const fresh = (now: number, before: number) => (now !== 0 && now !== before ? now : 0);
+  const fwd = fresh(intent.forward, prev.forward);
+  const local = vec3(
+    fresh(intent.right, prev.right) * config.lateralImpulse,
+    fresh(intent.head, prev.head) * config.lateralImpulse,
+    -fwd * config.forwardImpulse * (fwd > 0 ? 1 : 0.6),
+  );
+  const magnitude = length(local);
+  if (magnitude === 0) return null;
+  const cap = Math.max(config.forwardImpulse, config.lateralImpulse);
+  return magnitude > cap ? scale(local, cap / magnitude) : local;
+}
+
 export const NEUTRAL_INTENT: MovementIntent = {
   forward: 0,
   right: 0,
@@ -107,24 +129,37 @@ export function stepMovement(
   // Defensive: state objects built outside createPlayerState (server
   // spawn) may lack newer fields; never crash the sim over it.
   state.prevThrust ??= { forward: 0, right: 0, head: 0 };
-  const kickLocal = thrustKickDirection(state.prevThrust, intent);
-  if (kickLocal && config.thrustImpulse > 0) {
+  const kickLocal = thrustKickVector(state.prevThrust, intent, config);
+  if (kickLocal) {
     const kickWorld = add(
       add(scale(basis.right, kickLocal.x), scale(basis.head, kickLocal.y)),
       scale(basis.forward, -kickLocal.z),
     );
-    state.velocity = add(state.velocity, scale(kickWorld, config.thrustImpulse));
+    state.velocity = add(state.velocity, kickWorld);
   }
   state.prevThrust = { forward: intent.forward, right: intent.right, head: intent.head };
   if (thrustMagnitude > 0) {
-    const localDir =
-      thrustMagnitude > 1 ? scale(thrustLocal, 1 / thrustMagnitude) : thrustLocal;
-    const worldDir = add(
-      add(scale(basis.right, localDir.x), scale(basis.head, localDir.y)),
-      // local -Z is forward; localDir.z already encodes that sign.
-      scale(basis.forward, -localDir.z),
+    // Per-axis propulsion: forward is the primary engine, lateral/vertical
+    // are weaker adjustment thrusters, backward is 60% of forward. The
+    // combined vector is capped at forward acceleration so diagonals
+    // steer the thrust rather than multiplying it.
+    const accelLocal = vec3(
+      intent.right * config.lateralAcceleration,
+      intent.head * config.lateralAcceleration,
+      -intent.forward *
+        config.forwardAcceleration *
+        (intent.forward > 0 ? 1 : 0.6),
     );
-    state.velocity = add(state.velocity, scale(worldDir, config.acceleration * dt));
+    const accelMagnitude = length(accelLocal);
+    const capped =
+      accelMagnitude > config.forwardAcceleration
+        ? scale(accelLocal, config.forwardAcceleration / accelMagnitude)
+        : accelLocal;
+    const worldAccel = add(
+      add(scale(basis.right, capped.x), scale(basis.head, capped.y)),
+      scale(basis.forward, -capped.z),
+    );
+    state.velocity = add(state.velocity, scale(worldAccel, dt));
   }
 
   // 2b. Gravity fields pull regardless of orientation (zero elsewhere).

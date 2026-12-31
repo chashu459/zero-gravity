@@ -47,7 +47,7 @@ import {
   type RemotePlayerState,
 } from './net/multiplayer';
 import { gravityStrengthAt, type GravityNode } from './physics/gravity';
-import { NEUTRAL_INTENT, stepMovement, thrustKickDirection } from './physics/movement';
+import { NEUTRAL_INTENT, stepMovement, thrustKickVector } from './physics/movement';
 import {
   applyMouseLook,
   createPlayerState,
@@ -380,21 +380,26 @@ export class App {
     frameDt: number,
   ): void {
     const intensity = this.config.thrustFeedback;
-    const kick = thrustKickDirection(this.prevIntent, intent);
+    const kick = thrustKickVector(this.prevIntent, intent, this.config);
     if (kick && intensity > 0) {
-      // Camera lags opposite the thrust by a few centimetres.
+      // Feedback proportional to impulse: forward engine is prominent,
+      // side thrusters are a whisper.
+      const magnitude = Math.hypot(kick.x, kick.y, kick.z);
+      const prominence = Math.min(1, magnitude / Math.max(0.01, this.config.forwardImpulse));
+      const dir = { x: kick.x / magnitude, y: kick.y / magnitude, z: kick.z / magnitude };
+      const kickScale = 0.04 * intensity * (0.3 + 0.7 * prominence);
       this.cameraKick = {
-        x: -kick.x * 0.035 * intensity,
-        y: -kick.y * 0.035 * intensity,
-        z: -kick.z * 0.035 * intensity,
+        x: -dir.x * kickScale,
+        y: -dir.y * kickScale,
+        z: -dir.z * kickScale,
       };
-      this.fovKick = Math.min(2.2, 1.6 * intensity) * Math.abs(kick.z);
-      this.thrustSound.playThrust(intensity);
+      this.fovKick = Math.min(2.4, 1.9 * intensity) * Math.abs(dir.z) * prominence;
+      this.thrustSound.playThrust(intensity, prominence);
       const flash = document.querySelector<HTMLElement>('#thrust-flash');
       if (flash) {
         flash.style.transition = 'none';
-        flash.style.opacity = String(Math.min(0.85, 0.55 * intensity));
-        flash.style.transform = `translate(${-kick.x * 26}px, ${kick.y * 26}px)`;
+        flash.style.opacity = String(Math.min(0.9, 0.65 * intensity * (0.3 + 0.7 * prominence)));
+        flash.style.transform = `translate(${-dir.x * 30 * prominence}px, ${dir.y * 30 * prominence}px)`;
         requestAnimationFrame(() => {
           flash.style.transition = 'opacity 260ms ease-out, transform 260ms ease-out';
           flash.style.opacity = '0';

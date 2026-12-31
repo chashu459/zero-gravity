@@ -12,8 +12,10 @@ import {
 
 const config: MovementConfig = {
   ...DEFAULT_MOVEMENT_CONFIG,
-  acceleration: 9, // pinned: expectations below use a = 9 m/s²
-  thrustImpulse: 0, // pinned off except in the impulse tests
+  forwardAcceleration: 9, // pinned: expectations below use a = 9 m/s²
+  lateralAcceleration: 9,
+  forwardImpulse: 0, // pinned off except in the impulse tests
+  lateralImpulse: 0,
 };
 const DT = 1 / 120;
 
@@ -34,13 +36,13 @@ const run = (
 };
 
 describe('initial thrust impulse', () => {
-  const impulseConfig = { ...config, thrustImpulse: 0.3 };
+  const impulseConfig = { ...config, forwardImpulse: 0.45, lateralImpulse: 0.12 };
 
   it('kicks once when input begins, not while held', () => {
     const player = createPlayerState();
     run(player, { forward: 1 }, 0.5, [], impulseConfig);
-    // 0.3 impulse + 9 * 0.5 sustained = 4.8, not repeated kicks.
-    expect(length(player.velocity)).toBeCloseTo(4.8, 5);
+    // 0.45 impulse + 9 * 0.5 sustained = 4.95, not repeated kicks.
+    expect(length(player.velocity)).toBeCloseTo(4.95, 5);
   });
 
   it('re-pressing after release kicks again', () => {
@@ -49,14 +51,16 @@ describe('initial thrust impulse', () => {
     run(player, {}, DT, [], impulseConfig);
     const before = length(player.velocity);
     run(player, { forward: 1 }, DT, [], impulseConfig);
-    expect(length(player.velocity) - before).toBeCloseTo(0.3 + 9 * DT, 5);
+    expect(length(player.velocity) - before).toBeCloseTo(0.45 + 9 * DT, 5);
   });
 
   it('simultaneous diagonal press is one normalised impulse', () => {
     const player = createPlayerState();
     run(player, { forward: 1, right: 1, head: 1 }, DT, [], impulseConfig);
-    // Impulse magnitude 0.3 total, plus one step of normalised thrust.
-    expect(length(player.velocity)).toBeCloseTo(0.3 + 9 * DT, 5);
+    // Impulse capped at 0.45 total (not 0.45+0.12+0.12), thrust capped
+    // at 9: combined magnitude stays under the single-axis sum.
+    expect(length(player.velocity)).toBeLessThan(0.45 + 9 * DT);
+    expect(length(player.velocity)).toBeGreaterThan(0.45);
   });
 
   it('adding an axis while holding another kicks only the new axis', () => {
@@ -64,8 +68,48 @@ describe('initial thrust impulse', () => {
     run(player, { forward: 1 }, DT, [], impulseConfig);
     const vz = player.velocity.z;
     run(player, { forward: 1, right: 1 }, DT, [], impulseConfig);
-    expect(player.velocity.x).toBeCloseTo(0.3 + (9 * DT) / Math.SQRT2, 5);
+    expect(player.velocity.x).toBeCloseTo(0.12 + (9 * DT) / Math.SQRT2, 5);
     expect(player.velocity.z).toBeLessThan(vz); // sustained thrust only
+  });
+});
+
+describe('per-axis propulsion', () => {
+  const axisConfig = {
+    ...config,
+    forwardAcceleration: 3.2,
+    lateralAcceleration: 1.4,
+    forwardImpulse: 0.45,
+    lateralImpulse: 0.12,
+  };
+
+  it('forward thrust is stronger than lateral, impulse included', () => {
+    const fwd = createPlayerState();
+    run(fwd, { forward: 1 }, 0.5, [], axisConfig);
+    expect(length(fwd.velocity)).toBeCloseTo(0.45 + 3.2 * 0.5, 5);
+    const side = createPlayerState();
+    run(side, { right: 1 }, 0.5, [], axisConfig);
+    expect(length(side.velocity)).toBeCloseTo(0.12 + 1.4 * 0.5, 5);
+  });
+
+  it('combined forward+lateral is capped at forward acceleration', () => {
+    const player = createPlayerState();
+    run(player, { forward: 1, right: 1 }, 1, [], { ...axisConfig, forwardImpulse: 0, lateralImpulse: 0 });
+    expect(length(player.velocity)).toBeCloseTo(3.2, 5);
+  });
+
+  it('backward thrust is 60% of forward', () => {
+    const player = createPlayerState();
+    run(player, { forward: -1 }, 0.5, [], axisConfig);
+    expect(length(player.velocity)).toBeCloseTo(0.45 * 0.6 + 3.2 * 0.6 * 0.5, 5);
+    expect(player.velocity.z).toBeGreaterThan(0);
+  });
+
+  it('reversing while moving kicks in the new direction', () => {
+    const player = createPlayerState();
+    run(player, { forward: 1 }, 0.5, [], axisConfig);
+    const before = player.velocity.z;
+    run(player, { forward: -1 }, DT, [], axisConfig);
+    expect(player.velocity.z - before).toBeCloseTo(0.45 * 0.6 + 3.2 * 0.6 * DT, 5);
   });
 });
 
@@ -150,7 +194,7 @@ describe('zero-gravity movement', () => {
 
     const uncapped = createPlayerState();
     run(uncapped, { forward: 1 }, 3, [], { ...config, maxSpeedUncapped: true });
-    expect(length(uncapped.velocity)).toBeCloseTo(config.acceleration * 3, 5);
+    expect(length(uncapped.velocity)).toBeCloseTo(config.forwardAcceleration * 3, 5);
   });
 
   it('roll is about the local axis and has no upright to return to', () => {
