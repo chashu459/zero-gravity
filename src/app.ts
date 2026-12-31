@@ -18,6 +18,7 @@
 
 import * as THREE from 'three';
 import { CollisionSound } from './audio/collisionSound';
+import { AmbientMusic } from './audio/ambientMusic';
 import { createFirstPersonCamera, projectDirection, syncCameraToPlayer } from './camera/firstPersonCamera';
 import {
   clearSavedMovementConfig,
@@ -101,6 +102,7 @@ export class App {
   private readonly gameHud: GameHud;
   private readonly debugPanel: DebugPanel;
   private readonly collisionSound = new CollisionSound();
+  private readonly ambientMusic = new AmbientMusic();
   private readonly salvageObjects: SalvageObjects;
   private readonly multiplayer: MultiplayerClient;
   private readonly remoteDrones = new Map<number, RemoteDrone>();
@@ -159,6 +161,7 @@ export class App {
         this.multiplayer?.sendConfig(this.config);
         this.collisionSound.setVolume(this.config.soundVolume);
         this.collisionSound.setMuted(this.config.soundMuted);
+        this.ambientMusic.setVolume(this.config.musicVolume);
       },
       onResetPlayer: () => {
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
@@ -194,6 +197,7 @@ export class App {
 
     this.collisionSound.setVolume(this.config.soundVolume);
     this.collisionSound.setMuted(this.config.soundMuted);
+    this.ambientMusic.setVolume(this.config.musicVolume);
 
     this.input = new InputManager(this.renderer.domElement, this.bindings, {
       onToggleDebug: () => this.debugPanel.toggle(),
@@ -207,7 +211,11 @@ export class App {
       },
       onPointerLockChange: (locked) => {
         this.hud.setPointerLocked(locked);
-        if (locked) this.collisionSound.ensureStarted();
+        if (locked) {
+          this.collisionSound.ensureStarted();
+          this.ambientMusic.setVolume(this.config.musicVolume);
+          this.ambientMusic.ensureStarted();
+        }
       },
     });
 

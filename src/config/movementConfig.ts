@@ -54,6 +54,8 @@ export interface MovementConfig {
   salvageMassScale: number;
   /** Scales salvage material restitution (how bouncy items are). */
   salvageBounceScale: number;
+  /** Ambient music volume, 0..1 (0 = off). */
+  musicVolume: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -79,6 +81,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   droneRestitution: 0.85,
   salvageMassScale: 1,
   salvageBounceScale: 1,
+  musicVolume: 0.35,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -128,6 +131,7 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.droneRestitution)) config.droneRestitution = parsed.droneRestitution;
     if (isFiniteNumber(parsed.salvageMassScale)) config.salvageMassScale = parsed.salvageMassScale;
     if (isFiniteNumber(parsed.salvageBounceScale)) config.salvageBounceScale = parsed.salvageBounceScale;
+    if (isFiniteNumber(parsed.musicVolume)) config.musicVolume = parsed.musicVolume;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }
