@@ -31,6 +31,7 @@ import {
   unbindAction,
   type KeyBindings,
 } from './input/bindings';
+import { CollisionSound } from './audio/collisionSound';
 import { InputManager } from './input/inputManager';
 import { stepMovement } from './physics/movement';
 import {
@@ -54,6 +55,7 @@ export class App {
   private readonly input: InputManager;
   private readonly hud: Hud;
   private readonly debugPanel: DebugPanel;
+  private readonly collisionSound = new CollisionSound();
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
@@ -79,7 +81,11 @@ export class App {
     const debugContainer = document.querySelector<HTMLElement>('#debug-panel');
     if (!debugContainer) throw new Error('Debug panel container missing');
     this.debugPanel = new DebugPanel(debugContainer, this.config, this.bindings, {
-      onConfigChange: () => saveMovementConfig(this.config),
+      onConfigChange: () => {
+        saveMovementConfig(this.config);
+        this.collisionSound.setVolume(this.config.soundVolume);
+        this.collisionSound.setMuted(this.config.soundMuted);
+      },
       onResetPlayer: () => resetPlayerState(this.player),
       onResetDefaults: () => {
         Object.assign(this.config, DEFAULT_MOVEMENT_CONFIG);
@@ -101,10 +107,16 @@ export class App {
       },
     });
 
+    this.collisionSound.setVolume(this.config.soundVolume);
+    this.collisionSound.setMuted(this.config.soundMuted);
+
     this.input = new InputManager(this.renderer.domElement, this.bindings, {
       onToggleDebug: () => this.debugPanel.toggle(),
       onResetPlayer: () => resetPlayerState(this.player),
-      onPointerLockChange: (locked) => this.hud.setPointerLocked(locked),
+      onPointerLockChange: (locked) => {
+        this.hud.setPointerLocked(locked);
+        if (locked) this.collisionSound.ensureStarted();
+      },
     });
 
     // Click anywhere except the debug panel to (re)enter pointer lock.
@@ -163,11 +175,22 @@ export class App {
       this.accumulator += frameDt;
       const intent = this.input.intent();
       let steps = 0;
+      let strongestEvent = null as ReturnType<typeof stepMovement>;
       while (this.accumulator >= FIXED_TIMESTEP && steps < 24) {
-        stepMovement(this.player, intent, this.config, this.colliders, FIXED_TIMESTEP);
+        const event = stepMovement(
+          this.player,
+          intent,
+          this.config,
+          this.colliders,
+          FIXED_TIMESTEP,
+        );
+        if (event && (!strongestEvent || event.impactSpeed > strongestEvent.impactSpeed)) {
+          strongestEvent = event;
+        }
         this.accumulator -= FIXED_TIMESTEP;
         steps++;
       }
+      if (strongestEvent) this.collisionSound.play(strongestEvent);
       if (steps >= 24) this.accumulator = 0; // drop backlog rather than spiral
     } else {
       this.input.consumeMouseDelta(); // discard; paused

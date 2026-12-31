@@ -29,6 +29,14 @@ export interface MovementConfig {
   fieldOfView: number;
   /** Player collision sphere radius in metres. */
   playerRadius: number;
+  /** Bouncy-surface restitution, 0..1 (fraction of impact speed reflected). */
+  bounceRestitution: number;
+  /** Boost-pad launch speed away from the pad, m/s. */
+  boostSpeed: number;
+  /** Collision sound volume, 0..1. */
+  soundVolume: number;
+  /** Collision sound mute. */
+  soundMuted: boolean;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -40,6 +48,10 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   rollSpeed: 1.7,
   fieldOfView: 75,
   playerRadius: 0.35,
+  bounceRestitution: 0.72,
+  boostSpeed: 9,
+  soundVolume: 0.8,
+  soundMuted: false,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -69,6 +81,12 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.rollSpeed)) config.rollSpeed = parsed.rollSpeed;
     if (isFiniteNumber(parsed.fieldOfView)) config.fieldOfView = parsed.fieldOfView;
     if (isFiniteNumber(parsed.playerRadius)) config.playerRadius = parsed.playerRadius;
+    if (isFiniteNumber(parsed.bounceRestitution)) {
+      config.bounceRestitution = parsed.bounceRestitution;
+    }
+    if (isFiniteNumber(parsed.boostSpeed)) config.boostSpeed = parsed.boostSpeed;
+    if (isFiniteNumber(parsed.soundVolume)) config.soundVolume = parsed.soundVolume;
+    if (typeof parsed.soundMuted === 'boolean') config.soundMuted = parsed.soundMuted;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }

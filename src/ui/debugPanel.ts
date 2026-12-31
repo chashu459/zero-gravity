@@ -17,10 +17,21 @@ import {
   type KeyBindings,
 } from '../input/bindings';
 import { playerBasis, type PlayerState } from '../player/playerState';
+import { SURFACE_LEGEND } from '../world/materials';
 import { fmtVec } from './hud';
 
 interface SliderSpec {
-  key: 'acceleration' | 'maxSpeed' | 'brakeStrength' | 'mouseSensitivity' | 'rollSpeed' | 'fieldOfView' | 'playerRadius';
+  key:
+    | 'acceleration'
+    | 'maxSpeed'
+    | 'brakeStrength'
+    | 'mouseSensitivity'
+    | 'rollSpeed'
+    | 'fieldOfView'
+    | 'playerRadius'
+    | 'bounceRestitution'
+    | 'boostSpeed'
+    | 'soundVolume';
   label: string;
   min: number;
   max: number;
@@ -78,6 +89,30 @@ const SLIDERS: readonly SliderSpec[] = [
     format: (v) => v.toFixed(0),
   },
   {
+    key: 'bounceRestitution',
+    label: 'Bouncy restitution',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: (v) => v.toFixed(2),
+  },
+  {
+    key: 'boostSpeed',
+    label: 'Boost pad speed (m/s)',
+    min: 2,
+    max: 25,
+    step: 0.5,
+    format: (v) => v.toFixed(1),
+  },
+  {
+    key: 'soundVolume',
+    label: 'Collision sound volume',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: (v) => `${Math.round(v * 100)}%`,
+  },
+  {
     key: 'playerRadius',
     label: 'Player radius (m)',
     min: 0.1,
@@ -102,6 +137,7 @@ export class DebugPanel {
   private readonly valueLabels = new Map<SliderSpec['key'], HTMLSpanElement>();
   private readonly bindingButtons = new Map<InputAction, HTMLButtonElement>();
   private readonly uncappedCheckbox: HTMLInputElement;
+  private muteCheckbox: HTMLInputElement | null = null;
   private bindings: KeyBindings;
   private capturingAction: InputAction | null = null;
 
@@ -122,6 +158,12 @@ export class DebugPanel {
         <input type="checkbox" id="uncapped-max-speed" />
         <span>No max-speed cap</span>
       </label>
+      <label class="debug-checkbox">
+        <input type="checkbox" id="sound-muted" />
+        <span>Mute collision sound</span>
+      </label>
+      <div class="debug-section-title">Surfaces</div>
+      <div class="debug-legend"></div>
       <div class="debug-section-title">Controls — click a binding, press a key</div>
       <div class="debug-bindings"></div>
       <div class="debug-readouts mono"></div>
@@ -166,6 +208,24 @@ export class DebugPanel {
       this.config.maxSpeedUncapped = checkbox.checked;
       this.callbacks.onConfigChange();
     });
+
+    const legend = container.querySelector('.debug-legend');
+    if (legend) {
+      legend.innerHTML = SURFACE_LEGEND.map(
+        (entry) =>
+          `<div class="legend-row"><span class="legend-swatch" style="background:${entry.swatch}"></span>` +
+          `<span><strong>${entry.label}</strong> — ${entry.description}</span></div>`,
+      ).join('');
+    }
+    const muteCheckbox = container.querySelector<HTMLInputElement>('#sound-muted');
+    if (muteCheckbox) {
+      muteCheckbox.checked = this.config.soundMuted;
+      muteCheckbox.addEventListener('change', () => {
+        this.config.soundMuted = muteCheckbox.checked;
+        this.callbacks.onConfigChange();
+      });
+      this.muteCheckbox = muteCheckbox;
+    }
 
     const bindingsContainer = container.querySelector('.debug-bindings');
     if (!bindingsContainer) throw new Error('Debug bindings container missing');
@@ -253,6 +313,7 @@ export class DebugPanel {
       if (label) label.textContent = spec.format(this.config[spec.key]);
     }
     this.uncappedCheckbox.checked = this.config.maxSpeedUncapped;
+    if (this.muteCheckbox) this.muteCheckbox.checked = this.config.soundMuted;
   }
 
   toggle(): void {

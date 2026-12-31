@@ -19,7 +19,11 @@
 import type { MovementConfig } from '../config/movementConfig';
 import { add, length, normalize, scale, vec3, type Vec3 } from '../core/vec3';
 import { applyLocalRotation, playerBasis, type PlayerState } from '../player/playerState';
-import { resolveCollisions, type Collider } from './colliders';
+import {
+  resolveCollisions,
+  type Collider,
+  type CollisionEvent,
+} from './colliders';
 
 /**
  * What the player is asking for this step, in player-local terms.
@@ -49,10 +53,12 @@ export const NEUTRAL_INTENT: MovementIntent = {
 /**
  * Advances the player by one fixed timestep.
  *
- * Order within the step: roll → thrust acceleration → braking → speed cap
- * → position integration → collision resolution. Braking is applied after
- * thrust so that holding brake reliably wins over a thrust key held at the
- * same time (given brake strength > acceleration, as in the defaults).
+ * Order within the step: roll → thrust acceleration → braking → position
+ * integration → collision resolution (surface response) → speed cap.
+ * Braking is applied after thrust so that holding brake reliably wins over
+ * a thrust key held at the same time (given brake strength > acceleration,
+ * as in the defaults). Returns the strongest collision event of the step
+ * (for sound), or null.
  */
 export function stepMovement(
   state: PlayerState,
@@ -60,7 +66,7 @@ export function stepMovement(
   config: MovementConfig,
   colliders: readonly Collider[],
   dt: number,
-): void {
+): CollisionEvent | null {
   // 1. Roll about the local backward axis (+Z). Positive roll (Q) tilts the
   //    head axis toward the player's left. Velocity is untouched.
   if (intent.roll !== 0) {
@@ -96,7 +102,19 @@ export function stepMovement(
     }
   }
 
-  // 4. Optional speed cap (direction preserved).
+  // 4. Integrate position, then resolve collisions with surface response
+  //    (panel slide / bouncy reflect / padded absorb / boost launch).
+  state.position = add(state.position, scale(state.velocity, dt));
+  const resolved = resolveCollisions(state.position, state.velocity, config.playerRadius, colliders, {
+    bounceRestitution: config.bounceRestitution,
+    boostSpeed: config.boostSpeed,
+    dt,
+  });
+  state.position = resolved.position;
+  state.velocity = resolved.velocity;
+
+  // 5. Optional speed cap (direction preserved), after collisions so a
+  //    boost pad cannot exceed it either.
   if (!config.maxSpeedUncapped) {
     const speed = length(state.velocity);
     if (speed > config.maxSpeed && speed > 0) {
@@ -104,16 +122,7 @@ export function stepMovement(
     }
   }
 
-  // 5. Integrate position, then resolve collisions (slide, no bounce).
-  state.position = add(state.position, scale(state.velocity, dt));
-  const resolved = resolveCollisions(
-    state.position,
-    state.velocity,
-    config.playerRadius,
-    colliders,
-  );
-  state.position = resolved.position;
-  state.velocity = resolved.velocity;
+  return resolved.event;
 }
 
 /** Convenience for HUD/tests: current speed in m/s. */

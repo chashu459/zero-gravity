@@ -75,7 +75,7 @@ Press `` ` `` for the debug panel. It exposes, live:
 - **Acceleration** (m/s²), **max speed** (m/s, plus a "no cap" toggle),
   **brake strength** (m/s²) — tuned independently
 - **Mouse sensitivity** (rad/px), **roll speed** (rad/s)
-- **Field of view**, **player radius**
+- **Field of view**, **player radius**, **bouncy restitution**, **boost pad speed**, **collision sound volume** (+ mute)
 
 It also displays position, velocity, the forward/head/right basis vectors,
 and the orientation quaternion. Changes persist in `localStorage`;
@@ -107,6 +107,29 @@ cubes) are placed to test braking, threading, and reorienting mid-drift.
 Lighting is ambient + point lights at chamber centres — nothing shines from
 "above", because there is no above. Dust motes in the central chamber make
 slow drift perceptible.
+
+### Surface types
+
+Not every wall responds the same way. Each surface has an unmistakable
+look (legend in the panel) and its own collision response + sound:
+
+| Surface | Look | Response |
+|---|---|---|
+| Panel | direction-tinted grid | inelastic slide, no bounce |
+| Bouncy pad | orange / magenta chevrons | reflects you (restitution tunable, default 0.72) |
+| Padded mat | teal quilting | absorbs impact and most sliding speed |
+| Boost pad | navy / cyan chevrons | launches you away at boost speed (default 9 m/s) |
+
+Bouncy/padded/boost pads are mounted on the central chamber walls; the
++X branch's far room is a bounce room, the −Y chamber is padded, the +Z
+chamber's far wall has a boost pad that fires you back toward the tunnel,
+and the narrow −Z tunnel's ring frames are bouncy. Some floating spheres
+are bouncy or padded too.
+
+Collision sound is synthesized (no audio assets): each material has its
+own timbre — metallic thunk, rubber spring, foam thud, launch whoosh —
+and impact speed drives volume, brightness, and pitch. Volume/mute are in
+the panel.
 
 Rooms, tunnels, openings, and obstacles are reusable components
 (`src/world/components.ts`); the layout in `src/world/testEnvironment.ts` is

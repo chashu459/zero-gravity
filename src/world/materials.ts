@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three';
+import type { SurfaceType } from '../physics/colliders';
 
 export type FaceId = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz';
 
@@ -141,15 +142,13 @@ const signCache = new Map<string, THREE.MeshBasicMaterial>();
 
 /**
  * A flat sign showing a direction's symbol + coordinate label, e.g. "▲ +X".
- * Symbols are rotationally unambiguous — they read the same as landmarks
- * whatever orientation the player is in. `rotationRad` lets each sign be
- * mounted at a different angle so no single reading orientation dominates.
+ * Text is always aligned to the face's v axis (never rotated within the
+ * sign — rotated text clipped against the sign bounds and read as broken).
+ * Which way that appears "up" depends on the player's own orientation,
+ * which is exactly as it should be here.
  */
-export function signMaterial(
-  identity: DirectionIdentity,
-  rotationRad: number,
-): THREE.MeshBasicMaterial {
-  const key = `${identity.face}:${rotationRad.toFixed(3)}`;
+export function signMaterial(identity: DirectionIdentity): THREE.MeshBasicMaterial {
+  const key = identity.face;
   const cached = signCache.get(key);
   if (cached) return cached;
 
@@ -168,11 +167,7 @@ export function signMaterial(
   ctx.font = 'bold 64px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.save();
-  ctx.translate(128, 64);
-  ctx.rotate(rotationRad);
-  ctx.fillText(`${identity.symbol} ${identity.label}`, 0, 2);
-  ctx.restore();
+  ctx.fillText(`${identity.symbol} ${identity.label}`, 128, 66);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -186,5 +181,121 @@ export function signMaterial(
     polygonOffsetUnits: -1,
   });
   signCache.set(key, material);
+  return material;
+}
+
+/**
+ * Surface-type materials. Each non-panel surface has an unmistakable look
+ * so the player can predict the collision response before touching it:
+ *  - bouncy: hot orange with magenta chevrons (rubber pad)
+ *  - padded: deep teal quilting (foam mat)
+ *  - boost:  dark navy with cyan chevrons (launch pad)
+ */
+export const SURFACE_LEGEND: readonly {
+  surface: SurfaceType;
+  label: string;
+  swatch: string;
+  description: string;
+}[] = [
+  { surface: 'panel', label: 'Panel', swatch: '#8a97a5', description: 'slides, no bounce' },
+  { surface: 'bouncy', label: 'Bouncy pad', swatch: '#ff7a1a', description: 'reflects you' },
+  { surface: 'padded', label: 'Padded mat', swatch: '#14665e', description: 'absorbs impact + slide' },
+  { surface: 'boost', label: 'Boost pad', swatch: '#123a5e', description: 'launches you away' },
+];
+
+const surfaceTextureCache = new Map<SurfaceType, THREE.CanvasTexture>();
+const surfaceMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
+
+function getSurfaceTexture(surface: SurfaceType): THREE.CanvasTexture {
+  const cached = surfaceTextureCache.get(surface);
+  if (cached) return cached;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas unavailable for surface texture');
+
+  if (surface === 'bouncy') {
+    ctx.fillStyle = '#ff7a1a';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#d81b8c';
+    ctx.lineWidth = 26;
+    for (const offset of [-64, 64, 192, 320]) {
+      ctx.beginPath();
+      ctx.moveTo(offset - 64, size + 20);
+      ctx.lineTo(offset + 64, -20);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(60,20,0,0.65)';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, size - 10, size - 10);
+  } else if (surface === 'padded') {
+    ctx.fillStyle = '#14665e';
+    ctx.fillRect(0, 0, size, size);
+    // Quilted squares with button dots.
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const x = col * 64;
+        const y = row * 64;
+        ctx.fillStyle = (row + col) % 2 === 0 ? '#176f66' : '#125c54';
+        ctx.fillRect(x + 3, y + 3, 58, 58);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 32, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, size - 4, size - 4);
+  } else {
+    // boost
+    ctx.fillStyle = '#123a5e';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#37e0ff';
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
+    for (const y of [52, 128, 204]) {
+      ctx.beginPath();
+      ctx.moveTo(48, y + 34);
+      ctx.lineTo(128, y - 34);
+      ctx.lineTo(208, y + 34);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(55,224,255,0.8)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, size - 8, size - 8);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  surfaceTextureCache.set(surface, texture);
+  return texture;
+}
+
+export function surfaceMaterial(
+  surface: SurfaceType,
+  faceWidth: number,
+  faceHeight: number,
+): THREE.MeshStandardMaterial {
+  const repeatX = Math.max(1, Math.round(faceWidth / 2));
+  const repeatY = Math.max(1, Math.round(faceHeight / 2));
+  const key = `${surface}:${repeatX}x${repeatY}`;
+  const cached = surfaceMaterialCache.get(key);
+  if (cached) return cached;
+  const texture = getSurfaceTexture(surface).clone();
+  texture.repeat.set(repeatX, repeatY);
+  texture.needsUpdate = true;
+  const material = new THREE.MeshStandardMaterial({
+    map: texture,
+    roughness: surface === 'padded' ? 1 : 0.55,
+    metalness: 0.05,
+    emissive: surface === 'boost' ? 0x0a2e44 : surface === 'bouncy' ? 0x331100 : 0x000000,
+  });
+  surfaceMaterialCache.set(key, material);
   return material;
 }

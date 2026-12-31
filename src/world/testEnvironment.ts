@@ -45,13 +45,13 @@ export function buildTestEnvironment(): TestEnvironment {
     center: vec3(0, 0, 0),
     size: vec3(22, 22, 22),
     openings: [
-      { face: 'px', u: -4, v: 3, width: 4, height: 4, signRotation: 0 },
-      { face: 'nx', u: 4, v: -3, width: 4, height: 4, signRotation: Math.PI },
-      { face: 'py', u: -4, v: 3, width: 4, height: 4, signRotation: Math.PI / 2 },
-      { face: 'ny', u: 4, v: -3, width: 4, height: 4, signRotation: -Math.PI / 2 },
-      { face: 'pz', u: 3, v: -4, width: 4, height: 4, signRotation: Math.PI / 2 },
+      { face: 'px', u: -4, v: 3, width: 4, height: 4 },
+      { face: 'nx', u: 4, v: -3, width: 4, height: 4 },
+      { face: 'py', u: -4, v: 3, width: 4, height: 4 },
+      { face: 'ny', u: 4, v: -3, width: 4, height: 4 },
+      { face: 'pz', u: 3, v: -4, width: 4, height: 4 },
       // Narrower opening: tests precision threading.
-      { face: 'nz', u: -3, v: 4, width: 3, height: 3, signRotation: -Math.PI / 2 },
+      { face: 'nz', u: -3, v: 4, width: 3, height: 3 },
     ],
   });
 
@@ -60,8 +60,17 @@ export function buildTestEnvironment(): TestEnvironment {
   b.box(vec3(7, 0, -7), vec3(0.8, 16, 0.8), STRUCTURE_COLOR); // beam along Y
   b.box(vec3(-7, -7, 0), vec3(0.8, 0.8, 16), STRUCTURE_COLOR); // beam along Z
   b.box(vec3(6, -6, -6), vec3(4, 4, 4), DARK_STRUCTURE_COLOR);
-  b.sphere(vec3(-6, 5, -5), 2.2, STRUCTURE_COLOR, DIRECTIONS.nz.accent);
-  b.sphere(vec3(-2, -6, 6), 1.5, STRUCTURE_COLOR, DIRECTIONS.pz.accent);
+  b.sphere(vec3(-6, 5, -5), 2.2, STRUCTURE_COLOR, DIRECTIONS.nz.accent, 'bouncy');
+  b.sphere(vec3(-2, -6, 6), 1.5, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'padded');
+
+  // Surface pads on the central chamber walls, one or two per face, clear
+  // of the openings. Bouncy reflects, padded absorbs, boost launches.
+  b.pad(vec3(-5.5, -4.5, -10.92), vec3(6, 6, 0.35), 'bouncy'); // -Z wall
+  b.pad(vec3(10.92, -5, 4), vec3(0.35, 6, 6), 'bouncy'); // +X wall
+  b.pad(vec3(-4, 4, 10.92), vec3(6, 6, 0.35), 'padded'); // +Z wall
+  b.pad(vec3(-10.92, 5, -4), vec3(0.35, 6, 6), 'padded'); // -X wall
+  b.pad(vec3(-4, -10.92, 4), vec3(5, 0.35, 5), 'boost'); // -Y wall, launches +Y
+  b.pad(vec3(5, 10.92, -4), vec3(5, 0.35, 5), 'boost'); // +Y wall, launches -Y
   b.frameGate(vec3(0, -2, -7), 2, 6, DIRECTIONS.nz.accent);
   b.frameGate(vec3(-7, 2, 2), 0, 5, DIRECTIONS.nx.accent);
   b.frameGate(vec3(2, 7, -2), 1, 5, DIRECTIONS.py.accent);
@@ -93,7 +102,7 @@ export function buildTestEnvironment(): TestEnvironment {
       { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
     ],
   });
-  b.sphere(vec3(32, 0, -6), 1.6, STRUCTURE_COLOR, DIRECTIONS.px.accent);
+  b.sphere(vec3(32, 0, -6), 1.6, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
   b.box(vec3(28, 6, -1), vec3(3, 0.7, 0.7), STRUCTURE_COLOR);
   b.tunnel({
     axis: 1,
@@ -108,8 +117,11 @@ export function buildTestEnvironment(): TestEnvironment {
     size: vec3(8, 8, 8),
     openings: [{ face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 }],
   });
-  b.frameGate(vec3(30, 20, -4), 1, 4.5, DIRECTIONS.py.accent);
-  b.sphere(vec3(27.5, 22, -6.5), 1.1, STRUCTURE_COLOR, DIRECTIONS.py.accent);
+  // The bounce room: gate and sphere both reflect you.
+  b.frameGate(vec3(30, 20, -4), 1, 4.5, DIRECTIONS.py.accent, 0.35, 0.5, 'bouncy');
+  b.sphere(vec3(27.5, 22, -6.5), 1.1, STRUCTURE_COLOR, DIRECTIONS.py.accent, 'bouncy');
+  b.pad(vec3(33.92, 20, -4), vec3(0.35, 6, 6), 'bouncy');
+  b.pad(vec3(30, 20, -7.92), vec3(6, 6, 0.35), 'bouncy');
 
   // ------------------------------------------------------------------
   // −X (cyan ●): tunnel to a junction chamber with three branches.
@@ -132,7 +144,7 @@ export function buildTestEnvironment(): TestEnvironment {
       { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
     ],
   });
-  b.box(vec3(-27.5, -3, 4), vec3(1.2, 1.2, 1.2), DARK_STRUCTURE_COLOR);
+  b.pad(vec3(-27.5, -3, 4), vec3(1.2, 1.2, 1.2), 'padded');
   // Branch continuing −X.
   b.tunnel({
     axis: 0,
@@ -236,8 +248,10 @@ export function buildTestEnvironment(): TestEnvironment {
       { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
     ],
   });
-  b.sphere(vec3(6.5, -25, -5), 1.8, STRUCTURE_COLOR, DIRECTIONS.ny.accent);
+  b.sphere(vec3(6.5, -25, -5), 1.8, STRUCTURE_COLOR, DIRECTIONS.ny.accent, 'padded');
   b.box(vec3(1.5, -30, -1), vec3(2.5, 2.5, 2.5), DARK_STRUCTURE_COLOR);
+  b.pad(vec3(4, -31.92, -3), vec3(7, 0.35, 7), 'padded');
+  b.pad(vec3(8.42, -27.5, -3), vec3(0.35, 7, 7), 'padded');
   b.tunnel({
     axis: 0,
     center: vec3(-4.5, -27.5, -3),
@@ -274,7 +288,9 @@ export function buildTestEnvironment(): TestEnvironment {
   });
   b.box(vec3(0, -4, 32.5), vec3(0.8, 9, 0.8), STRUCTURE_COLOR);
   b.box(vec3(6, -1, 35), vec3(7, 0.8, 0.8), STRUCTURE_COLOR);
-  b.sphere(vec3(6, -7, 29.5), 1.4, STRUCTURE_COLOR, DIRECTIONS.pz.accent);
+  b.sphere(vec3(6, -7, 29.5), 1.4, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
+  // Boost pad on the far wall: launches you back toward the tunnel.
+  b.pad(vec3(3, -4, 37.92), vec3(6, 6, 0.35), 'boost');
   b.tunnel({
     axis: 0,
     center: vec3(12.5, -4, 32.5),
@@ -301,6 +317,7 @@ export function buildTestEnvironment(): TestEnvironment {
     height: 3,
     identity: DIRECTIONS.nz,
     ringEvery: 3,
+    ringSurface: 'bouncy',
   });
   b.room({
     center: vec3(-3, 4, -33),

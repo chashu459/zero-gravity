@@ -15,11 +15,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { vec3, type AxisIndex, type Vec3 } from '../core/vec3';
-import { aabbFromCenterSize, type Collider } from '../physics/colliders';
+import {
+  aabbFromCenterSize,
+  type Collider,
+  type SurfaceType,
+} from '../physics/colliders';
 import {
   accentMaterial,
   panelMaterial,
   signMaterial,
+  surfaceMaterial,
   DIRECTIONS,
   type DirectionIdentity,
   type FaceId,
@@ -79,8 +84,6 @@ export interface OpeningSpec {
   height: number;
   /** Accent trim + direction sign around the opening. Default true. */
   marked?: boolean;
-  /** Rotation baked into the sign artwork, radians. Default 0. */
-  signRotation?: number;
 }
 
 export interface RoomSpec {
@@ -104,6 +107,8 @@ export interface TunnelSpec {
   identity: DirectionIdentity;
   /** Spacing of accent ring frames; 0 disables. Default 4. */
   ringEvery?: number;
+  /** Surface type of the ring frames. Default 'panel'. */
+  ringSurface?: SurfaceType;
   wallThickness?: number;
 }
 
@@ -120,18 +125,21 @@ export class WorldBuilder {
     center: Vec3,
     size: Vec3,
     color: number,
-    options: { solid?: boolean; accent?: boolean; edges?: boolean } = {},
+    options: { solid?: boolean; accent?: boolean; edges?: boolean; surface?: SurfaceType } = {},
   ): THREE.Mesh {
     const geometry = new THREE.BoxGeometry(size.x, size.y, size.z);
+    const surface = options.surface ?? 'panel';
+    const faceMaterial = (w: number, h: number) =>
+      surface === 'panel' ? panelMaterial(color, w, h) : surfaceMaterial(surface, w, h);
     const materials = options.accent
       ? accentMaterial(color)
       : [
-          panelMaterial(color, size.z, size.y), // +X
-          panelMaterial(color, size.z, size.y), // -X
-          panelMaterial(color, size.x, size.z), // +Y
-          panelMaterial(color, size.x, size.z), // -Y
-          panelMaterial(color, size.x, size.y), // +Z
-          panelMaterial(color, size.x, size.y), // -Z
+          faceMaterial(size.z, size.y), // +X
+          faceMaterial(size.z, size.y), // -X
+          faceMaterial(size.x, size.z), // +Y
+          faceMaterial(size.x, size.z), // -Y
+          faceMaterial(size.x, size.y), // +Z
+          faceMaterial(size.x, size.y), // -Z
         ];
     const mesh = new THREE.Mesh(geometry, materials);
     mesh.position.set(center.x, center.y, center.z);
@@ -144,16 +152,33 @@ export class WorldBuilder {
     }
 
     if (options.solid !== false) {
-      this.colliders.push(aabbFromCenterSize(center, size));
+      this.colliders.push(aabbFromCenterSize(center, size, surface));
     }
     return mesh;
   }
 
+  /**
+   * A surface pad (bouncy / padded / boost): a box whose visual material
+   * and collision response both come from its surface type. Mount it flush
+   * against a wall (slightly embedded) or floating as an obstacle.
+   */
+  pad(center: Vec3, size: Vec3, surface: Exclude<SurfaceType, 'panel'>): void {
+    this.box(center, size, 0xffffff, { surface, edges: false });
+  }
+
   /** Floating sphere obstacle with accent great-circle rings. */
-  sphere(center: Vec3, radius: number, color: number, accent: number): void {
+  sphere(
+    center: Vec3,
+    radius: number,
+    color: number,
+    accent: number,
+    surface: SurfaceType = 'panel',
+  ): void {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 32, 22),
-      panelMaterial(color, radius * 4, radius * 2),
+      surface === 'panel'
+        ? panelMaterial(color, radius * 4, radius * 2)
+        : surfaceMaterial(surface, radius * 4, radius * 2),
     );
     mesh.position.set(center.x, center.y, center.z);
     this.group.add(mesh);
@@ -173,7 +198,7 @@ export class WorldBuilder {
       this.group.add(ring);
     }
 
-    this.colliders.push({ kind: 'sphere', center, radius });
+    this.colliders.push({ kind: 'sphere', center, radius, surface });
   }
 
   /**
@@ -187,6 +212,7 @@ export class WorldBuilder {
     color: number,
     barThickness = 0.35,
     depth = 0.5,
+    surface: SurfaceType = 'panel',
   ): void {
     const { uAxis, vAxis } = tunnelAxes(normalAxis);
     const offset = size / 2 - barThickness / 2;
@@ -198,7 +224,7 @@ export class WorldBuilder {
       s1[normalAxis] = depth;
       s1[uAxis] = barThickness;
       s1[vAxis] = size;
-      this.box(fromAxes(c1), fromAxes(s1), color);
+      this.box(fromAxes(c1), fromAxes(s1), color, { surface });
       // Bars running along u, offset in v (between the first pair).
       const c2: [number, number, number] = [center.x, center.y, center.z];
       c2[vAxis] += sign * offset;
@@ -206,7 +232,7 @@ export class WorldBuilder {
       s2[normalAxis] = depth;
       s2[uAxis] = size - 2 * barThickness;
       s2[vAxis] = barThickness;
-      this.box(fromAxes(c2), fromAxes(s2), color);
+      this.box(fromAxes(c2), fromAxes(s2), color, { surface });
     }
   }
 
@@ -324,7 +350,7 @@ export class WorldBuilder {
 
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(2.4, 1.2),
-      signMaterial(identity, opening.signRotation ?? 0),
+      signMaterial(identity),
     );
     const pos: [number, number, number] = [...centerCoords];
     pos[frame.axis] = innerFaceCoord - frame.sign * 0.07;
@@ -426,7 +452,8 @@ export class WorldBuilder {
           s1[uAxis] = bar;
           s1[vAxis] = spec.height - 2 * inset;
           this.box(fromAxes(c1), fromAxes(s1), spec.identity.accent, {
-            accent: true,
+            accent: !spec.ringSurface || spec.ringSurface === 'panel',
+            surface: spec.ringSurface ?? 'panel',
             edges: false,
           });
           const c2: [number, number, number] = [...ringCenter];
@@ -436,7 +463,8 @@ export class WorldBuilder {
           s2[uAxis] = spec.width - 2 * inset - 2 * bar;
           s2[vAxis] = bar;
           this.box(fromAxes(c2), fromAxes(s2), spec.identity.accent, {
-            accent: true,
+            accent: !spec.ringSurface || spec.ringSurface === 'panel',
+            surface: spec.ringSurface ?? 'panel',
             edges: false,
           });
         }

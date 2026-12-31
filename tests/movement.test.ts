@@ -139,7 +139,7 @@ describe('zero-gravity movement', () => {
     const player = createPlayerState();
     player.position = vec3(0, 0, 0);
     player.velocity = vec3(0, 0, -5);
-    const sphere = { kind: 'sphere' as const, center: vec3(0, 0, -3), radius: 1 };
+    const sphere = { kind: 'sphere' as const, center: vec3(0, 0, -3), radius: 1, surface: 'panel' as const };
     run(player, {}, 1, [sphere]);
     const dist = Math.hypot(
       player.position.x - 0,
