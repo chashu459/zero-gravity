@@ -32,10 +32,24 @@ const require = createRequire(import.meta.url);
 const { buildColliders } = require('../server-dist/world/shipEnvironment.js');
 const { stepMovement, NEUTRAL_INTENT } = require('../server-dist/physics/movement.js');
 const { collideWithDrones } = require('../server-dist/physics/droneCollision.js');
+const { resolveCollisions, DEFAULT_COLLISION_OPTIONS } = require('../server-dist/physics/colliders.js');
 const { playerBasis } = require('../server-dist/player/playerState.js');
 const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfig.js');
 
 const COLLIDERS = buildColliders();
+const SALVAGE_RADIUS = 0.4;
+/** Salvage collides with the same ship geometry as drones. */
+function collideSalvage(item, dt) {
+  const result = resolveCollisions(
+    { x: item.position[0], y: item.position[1], z: item.position[2] },
+    { x: item.velocity[0], y: item.velocity[1], z: item.velocity[2] },
+    SALVAGE_RADIUS,
+    COLLIDERS,
+    { ...DEFAULT_COLLISION_OPTIONS, dt },
+  );
+  item.position = [result.position.x, result.position.y, result.position.z];
+  item.velocity = [result.velocity.x, result.velocity.y, result.velocity.z];
+}
 const TICK_DT = 1 / 60;
 import { ADMIN_PAGE } from './adminPage.mjs';
 import worldData from '../src/world/worldData.json' with { type: 'json' };
@@ -119,39 +133,10 @@ function stepSalvage(dt) {
       item.velocity[1] += (dy / dist) * accel * dt;
       item.velocity[2] += (dz / dist) * accel * dt;
     }
-    // Home-room bounds keep unheld items from drifting through walls,
-    // but only bounce an item crossing out from inside. An item dragged
-    // out and released outside its home room stays out — clamping it
-    // back would slingshot it to the room edge.
-    const wasInside = [0, 1, 2].every(
-      (axis) =>
-        item.position[axis] >= item.bounds[0][axis] &&
-        item.position[axis] <= item.bounds[1][axis],
-    );
     for (let axis = 0; axis < 3; axis++) {
       item.position[axis] += item.velocity[axis] * dt;
-      if (!wasInside) continue;
-      const [min, max] = [item.bounds[0][axis], item.bounds[1][axis]];
-      if (item.position[axis] < min) {
-        item.position[axis] = min;
-        item.velocity[axis] = Math.abs(item.velocity[axis]) * 0.72;
-      } else if (item.position[axis] > max) {
-        item.position[axis] = max;
-        item.velocity[axis] = -Math.abs(item.velocity[axis]) * 0.72;
-      }
     }
-    // Bounce off the gravity node core itself.
-    if (dist < 1.45 && dist > 1e-6) {
-      const nx = -dx / dist;
-      const ny = -dy / dist;
-      const nz = -dz / dist;
-      const vn = item.velocity[0] * nx + item.velocity[1] * ny + item.velocity[2] * nz;
-      if (vn < 0) {
-        item.velocity[0] -= 1.72 * vn * nx;
-        item.velocity[1] -= 1.72 * vn * ny;
-        item.velocity[2] -= 1.72 * vn * nz;
-      }
-    }
+    collideSalvage(item, dt);
   }
 }
 
@@ -627,6 +612,7 @@ setInterval(() => {
     const speed = Math.hypot(...item.velocity);
     if (speed > 18) item.velocity = item.velocity.map((v) => (v / speed) * 18);
     item.position = item.position.map((v, axis) => v + item.velocity[axis] * TICK_DT);
+    collideSalvage(item, TICK_DT);
     checkDeposit(item, holder.name);
   }
 
