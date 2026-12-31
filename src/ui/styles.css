@@ -737,14 +737,3 @@ kbd {
 }
 
 
-/* Behind-you tracker: hollow arrow + dashed label, so front-offscreen
-   and behind-you never read the same. */
-.friend-tracker.behind .tracker-arrow {
-  opacity: 0.65;
-  -webkit-text-stroke: 1px currentColor;
-  color: transparent;
-}
-.friend-tracker.behind .tracker-label {
-  border-style: dashed;
-  opacity: 0.8;
-}

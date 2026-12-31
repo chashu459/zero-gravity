@@ -147,10 +147,10 @@ export class Hud {
           labelEl.style.transform = 'translate(-50%, -160%)';
         }
         const label = element.lastElementChild as HTMLSpanElement;
-        label.textContent = projected.behind
-          ? `${friend.name} · ${distance.toFixed(0)}m · behind`
-          : `${friend.name} · ${distance.toFixed(0)}m`;
-        element.classList.toggle('behind', projected.behind);
+        label.textContent = `${friend.name} · ${distance.toFixed(0)}m`;
+        // No behind marker: the rear PiP covers that hemisphere, and an
+        // edge arrow for behind-you read as front-offscreen.
+        element.style.display = projected.behind ? 'none' : '';
       }
     }
     for (const [id, element] of this.trackerElements) {
