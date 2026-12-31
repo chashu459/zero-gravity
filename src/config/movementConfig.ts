@@ -50,6 +50,10 @@ export interface MovementConfig {
   gravityRadius: number;
   /** Drone-vs-drone bounce restitution, 0..1. */
   droneRestitution: number;
+  /** Scales every salvage item's mass (tow lag / swing). */
+  salvageMassScale: number;
+  /** Scales salvage material restitution (how bouncy items are). */
+  salvageBounceScale: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -73,6 +77,8 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   gravityStrength: 90,
   gravityRadius: 16,
   droneRestitution: 0.85,
+  salvageMassScale: 1,
+  salvageBounceScale: 1,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -120,6 +126,8 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.gravityStrength)) config.gravityStrength = parsed.gravityStrength;
     if (isFiniteNumber(parsed.gravityRadius)) config.gravityRadius = parsed.gravityRadius;
     if (isFiniteNumber(parsed.droneRestitution)) config.droneRestitution = parsed.droneRestitution;
+    if (isFiniteNumber(parsed.salvageMassScale)) config.salvageMassScale = parsed.salvageMassScale;
+    if (isFiniteNumber(parsed.salvageBounceScale)) config.salvageBounceScale = parsed.salvageBounceScale;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }

@@ -1,1 +1,441 @@
-{"gravityNode": {"position": [30, 20, -4], "radius": 16, "strength": 90}, "salvage": [{"bounds": [[-10, -10, -10], [10, 10, 10]], "id": "canister", "name": "Cargo canister", "position": [-7, 3, 7], "velocity": [0.12, -0.05, 0.08]}, {"bounds": [[-10, -10, -10], [10, 10, 10]], "id": "data-core", "name": "Data core", "position": [7, -7, -7], "velocity": [-0.08, 0.1, 0.05]}, {"bounds": [[25.5, -1.5, -8.5], [34.5, 7.5, 0.5]], "id": "coolant", "name": "Coolant cell", "position": [32, 5, -2], "velocity": [0.05, -0.12, 0.1]}, {"bounds": [[26.5, 16.5, -7.5], [33.5, 23.5, -0.5]], "id": "reactor-coil", "name": "Reactor coil", "position": [27.5, 17.5, -6.5], "velocity": [1.8, 2.6, 1.8]}, {"bounds": [[-31.5, -7, 0], [-23.5, 1, 8]], "id": "medkit", "name": "Medkit", "position": [-25, 0, 6], "velocity": [-0.1, 0.06, -0.08]}, {"bounds": [[-48.5, -7, 0], [-40.5, 1, 8]], "id": "tool-crate", "name": "Tool crate", "position": [-46, -5, 2], "velocity": [0.08, 0.1, 0.12]}, {"bounds": [[-31, -6.5, -18], [-24, 0.5, -11]], "id": "nav-chip", "name": "Navigation chip", "position": [-29, -1, -16], "velocity": [0.1, -0.06, 0.08]}, {"bounds": [[-30.5, 10, 1], [-24.5, 16, 7]], "id": "oxygen", "name": "Oxygen tank", "position": [-26, 15, 3], "velocity": [-0.06, -0.1, 0.1]}, {"bounds": [[-8.5, 25.5, -1.5], [0.5, 34.5, 7.5]], "id": "sensor", "name": "Sensor array", "position": [-6, 33, 5], "velocity": [0.1, -0.08, -0.06]}, {"bounds": [[-7.5, 26.5, 16.5], [-0.5, 33.5, 23.5]], "id": "star-chart", "name": "Star chart", "position": [-5, 32, 22], "velocity": [-0.08, -0.1, 0.06]}, {"bounds": [[0, -31.5, -7], [8, -23.5, 1]], "id": "fuel-cell", "name": "Fuel cell", "position": [2, -25, -5], "velocity": [0.12, 0.05, -0.1]}, {"bounds": [[-15, -30.5, -6], [-9, -24.5, 0]], "id": "battery", "name": "Battery pack", "position": [-13, -26, -2], "velocity": [0.06, 0.1, 0.08]}, {"bounds": [[-2, -9, 27.5], [8, 1, 37.5]], "id": "manifest", "name": "Cargo manifest", "position": [0, -1, 35], "velocity": [0.08, -0.1, -0.06]}, {"bounds": [[17, -7.5, 29], [24, -0.5, 36]], "id": "drone-part", "name": "Prototype drone part", "position": [22, -2, 34], "velocity": [-0.1, 0.08, -0.08]}, {"bounds": [[-6.5, 0.5, -36.5], [0.5, 7.5, -29.5]], "id": "black-box", "name": "Flight recorder", "position": [-1, 6, -35], "velocity": [-0.06, -0.08, 0.1]}], "depositZone": {"position": [0, -7, 0], "radius": 3.2}}
+{
+  "gravityNode": {
+    "position": [
+      30,
+      20,
+      -4
+    ],
+    "radius": 16,
+    "strength": 90
+  },
+  "salvage": [
+    {
+      "bounds": [
+        [
+          -10,
+          -10,
+          -10
+        ],
+        [
+          10,
+          10,
+          10
+        ]
+      ],
+      "id": "canister",
+      "name": "Cargo canister",
+      "position": [
+        -7,
+        3,
+        7
+      ],
+      "velocity": [
+        0.12,
+        -0.05,
+        0.08
+      ],
+      "mass": 2.2,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          -10,
+          -10,
+          -10
+        ],
+        [
+          10,
+          10,
+          10
+        ]
+      ],
+      "id": "data-core",
+      "name": "Data core",
+      "position": [
+        7,
+        -7,
+        -7
+      ],
+      "velocity": [
+        -0.08,
+        0.1,
+        0.05
+      ],
+      "mass": 0.5,
+      "material": "glass"
+    },
+    {
+      "bounds": [
+        [
+          25.5,
+          -1.5,
+          -8.5
+        ],
+        [
+          34.5,
+          7.5,
+          0.5
+        ]
+      ],
+      "id": "coolant",
+      "name": "Coolant cell",
+      "position": [
+        32,
+        5,
+        -2
+      ],
+      "velocity": [
+        0.05,
+        -0.12,
+        0.1
+      ],
+      "mass": 1.6,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          26.5,
+          16.5,
+          -7.5
+        ],
+        [
+          33.5,
+          23.5,
+          -0.5
+        ]
+      ],
+      "id": "reactor-coil",
+      "name": "Reactor coil",
+      "position": [
+        27.5,
+        17.5,
+        -6.5
+      ],
+      "velocity": [
+        1.8,
+        2.6,
+        1.8
+      ],
+      "mass": 3.0,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          -31.5,
+          -7,
+          0
+        ],
+        [
+          -23.5,
+          1,
+          8
+        ]
+      ],
+      "id": "medkit",
+      "name": "Medkit",
+      "position": [
+        -25,
+        0,
+        6
+      ],
+      "velocity": [
+        -0.1,
+        0.06,
+        -0.08
+      ],
+      "mass": 0.4,
+      "material": "foam"
+    },
+    {
+      "bounds": [
+        [
+          -48.5,
+          -7,
+          0
+        ],
+        [
+          -40.5,
+          1,
+          8
+        ]
+      ],
+      "id": "tool-crate",
+      "name": "Tool crate",
+      "position": [
+        -46,
+        -5,
+        2
+      ],
+      "velocity": [
+        0.08,
+        0.1,
+        0.12
+      ],
+      "mass": 1.8,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          -31,
+          -6.5,
+          -18
+        ],
+        [
+          -24,
+          0.5,
+          -11
+        ]
+      ],
+      "id": "nav-chip",
+      "name": "Navigation chip",
+      "position": [
+        -29,
+        -1,
+        -16
+      ],
+      "velocity": [
+        0.1,
+        -0.06,
+        0.08
+      ],
+      "mass": 0.3,
+      "material": "glass"
+    },
+    {
+      "bounds": [
+        [
+          -30.5,
+          10,
+          1
+        ],
+        [
+          -24.5,
+          16,
+          7
+        ]
+      ],
+      "id": "oxygen",
+      "name": "Oxygen tank",
+      "position": [
+        -26,
+        15,
+        3
+      ],
+      "velocity": [
+        -0.06,
+        -0.1,
+        0.1
+      ],
+      "mass": 1.4,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          -8.5,
+          25.5,
+          -1.5
+        ],
+        [
+          0.5,
+          34.5,
+          7.5
+        ]
+      ],
+      "id": "sensor",
+      "name": "Sensor array",
+      "position": [
+        -6,
+        33,
+        5
+      ],
+      "velocity": [
+        0.1,
+        -0.08,
+        -0.06
+      ],
+      "mass": 0.8,
+      "material": "glass"
+    },
+    {
+      "bounds": [
+        [
+          -7.5,
+          26.5,
+          16.5
+        ],
+        [
+          -0.5,
+          33.5,
+          23.5
+        ]
+      ],
+      "id": "star-chart",
+      "name": "Star chart",
+      "position": [
+        -5,
+        32,
+        22
+      ],
+      "velocity": [
+        -0.08,
+        -0.1,
+        0.06
+      ],
+      "mass": 0.3,
+      "material": "foam"
+    },
+    {
+      "bounds": [
+        [
+          0,
+          -31.5,
+          -7
+        ],
+        [
+          8,
+          -23.5,
+          1
+        ]
+      ],
+      "id": "fuel-cell",
+      "name": "Fuel cell",
+      "position": [
+        2,
+        -25,
+        -5
+      ],
+      "velocity": [
+        0.12,
+        0.05,
+        -0.1
+      ],
+      "mass": 2.4,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          -15,
+          -30.5,
+          -6
+        ],
+        [
+          -9,
+          -24.5,
+          0
+        ]
+      ],
+      "id": "battery",
+      "name": "Battery pack",
+      "position": [
+        -13,
+        -26,
+        -2
+      ],
+      "velocity": [
+        0.06,
+        0.1,
+        0.08
+      ],
+      "mass": 1.2,
+      "material": "metal"
+    },
+    {
+      "bounds": [
+        [
+          -2,
+          -9,
+          27.5
+        ],
+        [
+          8,
+          1,
+          37.5
+        ]
+      ],
+      "id": "manifest",
+      "name": "Cargo manifest",
+      "position": [
+        0,
+        -1,
+        35
+      ],
+      "velocity": [
+        0.08,
+        -0.1,
+        -0.06
+      ],
+      "mass": 0.4,
+      "material": "foam"
+    },
+    {
+      "bounds": [
+        [
+          17,
+          -7.5,
+          29
+        ],
+        [
+          24,
+          -0.5,
+          36
+        ]
+      ],
+      "id": "drone-part",
+      "name": "Prototype drone part",
+      "position": [
+        22,
+        -2,
+        34
+      ],
+      "velocity": [
+        -0.1,
+        0.08,
+        -0.08
+      ],
+      "mass": 0.9,
+      "material": "rubber"
+    },
+    {
+      "bounds": [
+        [
+          -6.5,
+          0.5,
+          -36.5
+        ],
+        [
+          0.5,
+          7.5,
+          -29.5
+        ]
+      ],
+      "id": "black-box",
+      "name": "Flight recorder",
+      "position": [
+        -1,
+        6,
+        -35
+      ],
+      "velocity": [
+        -0.06,
+        -0.08,
+        0.1
+      ],
+      "mass": 1.0,
+      "material": "rubber"
+    }
+  ],
+  "depositZone": {
+    "position": [
+      0,
+      -7,
+      0
+    ],
+    "radius": 3.2
+  }
+}

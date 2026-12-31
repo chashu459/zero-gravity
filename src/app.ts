@@ -272,6 +272,30 @@ export class App {
         this.stunnedUntil = performance.now() + seconds * 1000;
         this.heldSalvage = null;
       },
+      onSalvageCollision: (material, surface, impactSpeed, position) => {
+        const dist = Math.hypot(
+          (position[0] ?? 0) - this.player.position.x,
+          (position[1] ?? 0) - this.player.position.y,
+          (position[2] ?? 0) - this.player.position.z,
+        );
+        if (dist > 30) return;
+        // Material picks the voice; distance attenuates.
+        const voice =
+          surface === 'boost'
+            ? 'boost'
+            : material === 'rubber'
+              ? 'bouncy'
+              : material === 'foam'
+                ? 'padded'
+                : 'panel';
+        const brightness = material === 'glass' ? 1.5 : 1;
+        this.collisionSound.play({
+          surface: voice as 'panel' | 'bouncy' | 'padded' | 'boost',
+          impactSpeed: (impactSpeed * brightness) / (1 + dist / 7),
+          normal: { x: 0, y: 0, z: 0 },
+          position: this.player.position,
+        });
+      },
       onCollision: (surface, impactSpeed) => {
         this.collisionSound.play({
           surface: surface as 'panel' | 'bouncy' | 'padded' | 'boost',

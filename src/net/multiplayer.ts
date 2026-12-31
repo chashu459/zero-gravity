@@ -36,6 +36,7 @@ export interface MultiplayerCallbacks {
   onSalvageCollected: (name: string, byName: string, collected: number, total: number) => void;
   onStatus: (connected: boolean) => void;
   onCollision: (surface: string, impactSpeed: number) => void;
+  onSalvageCollision: (material: string, surface: string, impactSpeed: number, position: number[]) => void;
   onStunned: (seconds: number) => void;
   onGrabDenied: (objectId: string) => void;
   onServerOutdated: () => void;
@@ -130,6 +131,14 @@ export class MultiplayerClient {
           this.callbacks.onCollision(
             message['surface'] as string,
             message['impactSpeed'] as number,
+          );
+          break;
+        case 'salvageCollision':
+          this.callbacks.onSalvageCollision(
+            message['material'] as string,
+            message['surface'] as string,
+            message['impactSpeed'] as number,
+            message['position'] as number[],
           );
           break;
         case 'salvageCollected':

@@ -39,7 +39,9 @@ interface SliderSpec {
     | 'soundVolume'
     | 'gravityStrength'
     | 'gravityRadius'
-    | 'droneRestitution';
+    | 'droneRestitution'
+    | 'salvageMassScale'
+    | 'salvageBounceScale';
   label: string;
   min: number;
   max: number;
@@ -151,6 +153,22 @@ const SLIDERS: readonly SliderSpec[] = [
     max: 1,
     step: 0.01,
     format: (v) => v.toFixed(2),
+  },
+  {
+    key: 'salvageMassScale',
+    label: 'Salvage mass scale (tow lag)',
+    min: 0.2,
+    max: 3,
+    step: 0.05,
+    format: (v) => `${v.toFixed(2)}×`,
+  },
+  {
+    key: 'salvageBounceScale',
+    label: 'Salvage bounce scale (material)',
+    min: 0,
+    max: 2,
+    step: 0.05,
+    format: (v) => `${v.toFixed(2)}×`,
   },
   {
     key: 'playerRadius',

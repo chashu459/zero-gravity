@@ -39,16 +39,40 @@ const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfi
 const COLLIDERS = buildColliders();
 const SALVAGE_RADIUS = 0.4;
 /** Salvage collides with the same ship geometry as drones. */
-function collideSalvage(item, dt) {
+const MATERIAL_RESTITUTION = { metal: 0.45, glass: 0.55, rubber: 0.78, foam: 0.08 };
+function collideSalvage(item, dt, bounceScale = 1) {
+  const restitution = Math.min(
+    0.95,
+    (MATERIAL_RESTITUTION[item.material] ?? 0.45) * bounceScale,
+  );
   const result = resolveCollisions(
     { x: item.position[0], y: item.position[1], z: item.position[2] },
     { x: item.velocity[0], y: item.velocity[1], z: item.velocity[2] },
     SALVAGE_RADIUS,
     COLLIDERS,
-    { ...DEFAULT_COLLISION_OPTIONS, dt },
+    {
+      ...DEFAULT_COLLISION_OPTIONS,
+      dt,
+      panelRestitution: restitution,
+      bounceRestitution: Math.max(restitution, DEFAULT_COLLISION_OPTIONS.bounceRestitution * bounceScale),
+    },
   );
   item.position = [result.position.x, result.position.y, result.position.z];
   item.velocity = [result.velocity.x, result.velocity.y, result.velocity.z];
+  // Collision sound for nearby players, throttled per item.
+  if (result.event && result.event.impactSpeed > 0.8) {
+    const now = Date.now();
+    if (now - (item.lastCollisionSoundAt ?? 0) > 150) {
+      item.lastCollisionSoundAt = now;
+      broadcast({
+        type: 'salvageCollision',
+        material: item.material ?? 'metal',
+        surface: result.event.surface,
+        impactSpeed: result.event.impactSpeed,
+        position: item.position,
+      });
+    }
+  }
 }
 const TICK_DT = 1 / 60;
 import { ADMIN_PAGE } from './adminPage.mjs';
@@ -80,6 +104,8 @@ function freshSalvage() {
     collected: false,
     collectedBy: null,
     heldBy: null,
+    mass: entry.mass ?? 1,
+    material: entry.material ?? 'metal',
     lastTouchedBy: null,
   }));
 }
@@ -190,6 +216,8 @@ function sanitizeConfig(raw) {
     gravityRadius: clamp(raw.gravityRadius, 0, 40, d.gravityRadius),
     droneRestitution: clamp(raw.droneRestitution, 0, 1.5, d.droneRestitution),
     stunThreshold: clamp(raw.stunThreshold, 0.5, 10, d.stunThreshold),
+    salvageMassScale: clamp(raw.salvageMassScale, 0.2, 3, d.salvageMassScale),
+    salvageBounceScale: clamp(raw.salvageBounceScale, 0, 2, d.salvageBounceScale),
     stunDurationScale: clamp(raw.stunDurationScale, 0, 1, d.stunDurationScale),
   };
 }
@@ -602,8 +630,9 @@ setInterval(() => {
     ];
     // Spring-damper tow: item lags and swings behind your aim instead of
     // being rigidly glued 2.6 m ahead. Underdamped on purpose.
-    const SPRING_K = 16;
-    const DAMPING = 5.5;
+    const mass = Math.max(0.1, (item.mass ?? 1) * (holder.config.salvageMassScale ?? 1));
+    const SPRING_K = 16 / mass;
+    const DAMPING = 5.5 / Math.sqrt(mass);
     for (let axis = 0; axis < 3; axis++) {
       const accel =
         SPRING_K * (target[axis] - item.position[axis]) - DAMPING * item.velocity[axis];
@@ -612,7 +641,7 @@ setInterval(() => {
     const speed = Math.hypot(...item.velocity);
     if (speed > 18) item.velocity = item.velocity.map((v) => (v / speed) * 18);
     item.position = item.position.map((v, axis) => v + item.velocity[axis] * TICK_DT);
-    collideSalvage(item, TICK_DT);
+    collideSalvage(item, TICK_DT, holder.config.salvageBounceScale ?? 1);
     checkDeposit(item, holder.name);
   }
 
