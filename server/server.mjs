@@ -104,8 +104,8 @@ function freshSalvage() {
     collected: false,
     collectedBy: null,
     heldBy: null,
-    mass: entry.mass ?? 1,
-    material: entry.material ?? 'metal',
+    mass: item.mass ?? 1,
+    material: item.material ?? 'metal',
     lastTouchedBy: null,
   }));
 }
