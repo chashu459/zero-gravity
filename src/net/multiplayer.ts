@@ -15,6 +15,7 @@ export interface RemotePlayerState {
   position: [number, number, number];
   velocity: [number, number, number];
   orientation: [number, number, number, number];
+  stunned?: boolean;
 }
 
 export interface SalvageObjectState {
@@ -35,6 +36,7 @@ export interface MultiplayerCallbacks {
   onSalvageCollected: (name: string, byName: string, collected: number, total: number) => void;
   onStatus: (connected: boolean) => void;
   onCollision: (surface: string, impactSpeed: number) => void;
+  onStunned: (seconds: number) => void;
   onServerOutdated: () => void;
 }
 
@@ -116,6 +118,9 @@ export class MultiplayerClient {
             message['collected'] as number,
             message['total'] as number,
           );
+          break;
+        case 'stunned':
+          this.callbacks.onStunned(message['seconds'] as number);
           break;
         case 'collision':
           this.callbacks.onCollision(

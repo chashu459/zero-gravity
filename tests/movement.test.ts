@@ -153,3 +153,33 @@ describe('zero-gravity movement', () => {
     expect(player.velocity.z).toBeCloseTo(0, 9);
   });
 });
+
+describe('brake vs gravity', () => {
+  it('braking cancels own momentum but gravity keeps pulling', () => {
+    const state = createPlayerState();
+    state.position = vec3(5, 0, 0);
+    state.velocity = vec3(0, 3, 0); // own momentum, sideways
+    const node = { position: vec3(0, 0, 0), strength: 90, radius: 16 };
+    const brake = { ...NEUTRAL_INTENT, braking: true };
+    for (let i = 0; i < 60; i++) {
+      stepMovement(state, brake, DEFAULT_MOVEMENT_CONFIG, [], 1 / 120, [node]);
+    }
+    // Own (y) momentum braked away; gravity (toward -x) accumulated.
+    expect(Math.abs(state.velocity.y)).toBeLessThan(0.15);
+    expect(state.velocity.x).toBeLessThan(-1);
+    expect(state.gravityVelocity.x).toBeLessThan(-1);
+  });
+
+  it('gravity velocity folds back into own momentum outside the field', () => {
+    const state = createPlayerState();
+    state.position = vec3(100, 0, 0);
+    state.velocity = vec3(-2, 0, 0);
+    state.gravityVelocity = vec3(-2, 0, 0);
+    const node = { position: vec3(0, 0, 0), strength: 90, radius: 16 };
+    const brake = { ...NEUTRAL_INTENT, braking: true };
+    for (let i = 0; i < 240; i++) {
+      stepMovement(state, brake, DEFAULT_MOVEMENT_CONFIG, [], 1 / 120, [node]);
+    }
+    expect(length(state.velocity)).toBeLessThan(0.05);
+  });
+});

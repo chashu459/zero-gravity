@@ -165,6 +165,7 @@ const publicPlayer = (player) => ({
   color: player.color,
   position: [player.state.position.x, player.state.position.y, player.state.position.z],
   velocity: [player.state.velocity.x, player.state.velocity.y, player.state.velocity.z],
+  stunned: Date.now() < player.stunnedUntil,
   orientation: [
     player.state.orientation.x,
     player.state.orientation.y,
@@ -192,6 +193,8 @@ function sanitizeConfig(raw) {
     gravityStrength: clamp(raw.gravityStrength, 0, 400, d.gravityStrength),
     gravityRadius: clamp(raw.gravityRadius, 0, 40, d.gravityRadius),
     droneRestitution: clamp(raw.droneRestitution, 0, 1.5, d.droneRestitution),
+    stunThreshold: clamp(raw.stunThreshold, 0.5, 10, d.stunThreshold),
+    stunDurationScale: clamp(raw.stunDurationScale, 0, 1, d.stunDurationScale),
   };
 }
 
@@ -336,9 +339,11 @@ wss.on('connection', (ws) => {
     state: {
       position: { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 },
       velocity: { x: 0, y: 0, z: 0 },
+      gravityVelocity: { x: 0, y: 0, z: 0 },
       orientation: { x: 0, y: 0, z: 0, w: 1 },
     },
     intent: { ...NEUTRAL_INTENT },
+    stunnedUntil: 0,
     config: { ...DEFAULT_MOVEMENT_CONFIG },
     lastInputAt: Date.now(),
     ws,
@@ -408,6 +413,8 @@ wss.on('connection', (ws) => {
       case 'resetPlayer': {
         player.state.position = { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 };
         player.state.velocity = { x: 0, y: 0, z: 0 };
+        player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
+        player.stunnedUntil = 0;
         break;
       }
       case 'chat': {
@@ -491,7 +498,10 @@ setInterval(() => {
   for (const player of players.values()) {
     // Intent expires: a paused/hidden client stops thrusting, but its
     // drone keeps drifting under server physics.
-    const intent = now - player.lastInputAt > 600 ? NEUTRAL_INTENT : player.intent;
+    const intent =
+      now - player.lastInputAt > 600 || now < player.stunnedUntil
+        ? NEUTRAL_INTENT
+        : player.intent;
     const gravityNode = {
       position: {
         x: GRAVITY.position[0],
@@ -537,6 +547,29 @@ setInterval(() => {
         };
       }
       if (result.event) {
+        // Hard knock stuns the victim: no thrust/brake, drops salvage.
+        // Victim is the one who was moving slower into the hit (rammed),
+        // or both on a true head-on.
+        const approach = result.event.impactSpeed;
+        const threshold = Math.min(a.config.stunThreshold, b.config.stunThreshold);
+        if (approach >= threshold) {
+          const aSpeed = Math.hypot(a.state.velocity.x, a.state.velocity.y, a.state.velocity.z);
+          const bSpeed = Math.hypot(b.state.velocity.x, b.state.velocity.y, b.state.velocity.z);
+          const victims =
+            Math.abs(aSpeed - bSpeed) < 1 ? [a, b] : [aSpeed < bSpeed ? a : b];
+          for (const victim of victims) {
+            const duration =
+              0.6 + (approach - threshold) * victim.config.stunDurationScale;
+            victim.stunnedUntil = Math.max(
+              victim.stunnedUntil,
+              Date.now() + Math.min(2.5, duration) * 1000,
+            );
+            for (const item of salvage) {
+              if (item.heldBy === victim.id) item.heldBy = null;
+            }
+            send(victim, { type: 'stunned', seconds: Math.min(2.5, duration) });
+          }
+        }
         for (const player of [a, b]) {
           send(player, {
             type: 'collision',

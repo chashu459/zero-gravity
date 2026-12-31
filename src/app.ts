@@ -70,6 +70,7 @@ interface RemoteDrone {
   targetOrientation: THREE.Quaternion;
   velocity: THREE.Vector3;
   lastUpdate: number;
+  stunned: boolean;
 }
 
 const NAME_STORAGE_KEY = 'zero-gravity-salvage:player-name';
@@ -106,6 +107,7 @@ export class App {
   private heldSalvage: { id: string; name: string } | null = null;
   /** Latest authoritative self state from the server (render target). */
   private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
+  private stunnedUntil = 0;
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
@@ -256,6 +258,10 @@ export class App {
           true,
         );
       },
+      onStunned: (seconds) => {
+        this.stunnedUntil = performance.now() + seconds * 1000;
+        this.heldSalvage = null;
+      },
       onCollision: (surface, impactSpeed) => {
         this.collisionSound.play({
           surface: surface as 'panel' | 'bouncy' | 'padded' | 'boost',
@@ -349,6 +355,7 @@ export class App {
           targetOrientation: new THREE.Quaternion(...state.orientation),
           velocity: new THREE.Vector3(...state.velocity),
           lastUpdate: performance.now(),
+          stunned: false,
         };
         this.remoteDrones.set(state.id, drone);
       }
@@ -361,6 +368,7 @@ export class App {
       );
       drone.velocity.set(state.velocity[0], state.velocity[1], state.velocity[2]);
       drone.lastUpdate = performance.now();
+      drone.stunned = state.stunned === true;
     }
   }
 
@@ -493,6 +501,8 @@ export class App {
           : null,
     );
 
+    const banner = document.querySelector('#stunned-banner');
+    if (banner) banner.classList.toggle('hidden', performance.now() >= this.stunnedUntil);
     syncCameraToPlayer(this.camera, this.player, this.config.fieldOfView);
     this.renderer.render(this.scene, this.camera);
     this.hud.update(this.player, this.config, this.camera.aspect);
@@ -517,7 +527,7 @@ export class App {
           : []),
         ...[...this.remoteDrones.entries()].map(([id, drone]) => ({
         id,
-        name: drone.name,
+        name: drone.stunned ? `💫 ${drone.name}` : drone.name,
         color: drone.color,
         position: {
           x: drone.model.position.x,

@@ -3,4 +3,4 @@
  * Bump this with every pushed build so a playtest report can name exactly
  * which build it came from.
  */
-export const BUILD_STAMP = 'build 2026-12-30.14';
+export const BUILD_STAMP = 'build 2026-12-30.15';

@@ -9,16 +9,17 @@
  *     orientation at the moment of the step.
  *  3. Thrust is acceleration, not a velocity set. Releasing the keys
  *     leaves the player drifting at whatever velocity they built up.
- *  4. Braking acts on the velocity vector itself, whatever direction the
- *     player is facing, and can bring speed to exactly zero but never
- *     past it.
+ *  4. Braking cancels only your OWN momentum (thrust, bumps, boosts),
+ *     whatever direction you're facing. Velocity imparted by gravity is
+ *     tracked separately and braking cannot touch it — in a gravity well
+ *     you keep falling; escape takes thrust, not brake.
  *
  * This module has no Three.js or DOM dependency and is unit-tested directly.
  */
 
 import type { MovementConfig } from '../config/movementConfig';
 import { gravityAcceleration, type GravityNode } from './gravity';
-import { add, length, normalize, scale, vec3, type Vec3 } from '../core/vec3';
+import { add, length, normalize, scale, sub, vec3, type Vec3 } from '../core/vec3';
 import { applyLocalRotation, playerBasis, type PlayerState } from '../player/playerState';
 import {
   resolveCollisions,
@@ -93,22 +94,30 @@ export function stepMovement(
   }
 
   // 2b. Gravity fields pull regardless of orientation (zero elsewhere).
+  // Tracked as its own velocity component so braking can't cancel it.
+  let gravityAccel = vec3();
   for (const node of gravityNodes) {
-    state.velocity = add(
-      state.velocity,
-      scale(gravityAcceleration(state.position, node), dt),
-    );
+    gravityAccel = add(gravityAccel, gravityAcceleration(state.position, node));
+  }
+  if (length(gravityAccel) > 0) {
+    const delta = scale(gravityAccel, dt);
+    state.gravityVelocity = add(state.gravityVelocity, delta);
+    state.velocity = add(state.velocity, delta);
+  } else if (length(state.gravityVelocity) > 0) {
+    // Outside every field, gravity-imparted velocity is just momentum
+    // again — fold it into your own so braking works normally.
+    state.gravityVelocity = vec3();
   }
 
-  // 3. Braking: remove speed along the velocity vector itself.
+  // 3. Braking: cancel your own momentum only (total − gravity part).
   if (intent.braking) {
-    const speed = length(state.velocity);
-    if (speed > 0) {
+    const own = sub(state.velocity, state.gravityVelocity);
+    const ownSpeed = length(own);
+    if (ownSpeed > 0) {
       const reduction = config.brakeStrength * dt;
-      state.velocity =
-        reduction >= speed
-          ? vec3()
-          : scale(state.velocity, (speed - reduction) / speed);
+      const reducedOwn =
+        reduction >= ownSpeed ? vec3() : scale(own, (ownSpeed - reduction) / ownSpeed);
+      state.velocity = add(state.gravityVelocity, reducedOwn);
     }
   }
 

@@ -21,7 +21,14 @@ import { vec3, type Vec3 } from '../core/vec3';
 
 export interface PlayerState {
   position: Vec3;
+  /** Total velocity (own momentum + gravity component). */
   velocity: Vec3;
+  /**
+   * The part of velocity imparted by gravity fields. Braking cancels only
+   * your own momentum (velocity − gravityVelocity); gravity keeps pulling.
+   * Folds back into own momentum once outside every gravity field.
+   */
+  gravityVelocity: Vec3;
   orientation: Quaternion;
 }
 
@@ -34,6 +41,7 @@ export function createPlayerState(): PlayerState {
   return {
     position: vec3(0, 0, 0),
     velocity: vec3(),
+    gravityVelocity: vec3(),
     orientation: quatIdentity(),
   };
 }
@@ -42,6 +50,7 @@ export function resetPlayerState(state: PlayerState): void {
   const fresh = createPlayerState();
   state.position = fresh.position;
   state.velocity = fresh.velocity;
+  state.gravityVelocity = fresh.gravityVelocity;
   state.orientation = fresh.orientation;
 }
 

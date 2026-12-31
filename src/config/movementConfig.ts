@@ -38,6 +38,10 @@ export interface MovementConfig {
   /** Collision sound mute. */
   soundMuted: boolean;
   showFriendTrackers: boolean;
+  /** Drone-knock approach speed (m/s) that stuns the victim. */
+  stunThreshold: number;
+  /** Stun seconds per m/s of approach above threshold (plus base). */
+  stunDurationScale: number;
   /** Gravity node strength μ (acceleration = μ / (d² + 4), capped). */
   gravityStrength: number;
   /** Gravity node field radius, metres. */
@@ -60,6 +64,8 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   soundVolume: 0.8,
   soundMuted: false,
   showFriendTrackers: true,
+  stunThreshold: 2.5,
+  stunDurationScale: 0.18,
   gravityStrength: 90,
   gravityRadius: 16,
   droneRestitution: 0.85,
@@ -102,6 +108,9 @@ export function loadMovementConfig(): MovementConfig {
     if (typeof parsed.soundMuted === 'boolean') config.soundMuted = parsed.soundMuted;
     if (typeof parsed.showFriendTrackers === 'boolean')
       config.showFriendTrackers = parsed.showFriendTrackers;
+    if (typeof parsed.stunThreshold === 'number') config.stunThreshold = parsed.stunThreshold;
+    if (typeof parsed.stunDurationScale === 'number')
+      config.stunDurationScale = parsed.stunDurationScale;
     if (isFiniteNumber(parsed.gravityStrength)) config.gravityStrength = parsed.gravityStrength;
     if (isFiniteNumber(parsed.gravityRadius)) config.gravityRadius = parsed.gravityRadius;
     if (isFiniteNumber(parsed.droneRestitution)) config.droneRestitution = parsed.droneRestitution;

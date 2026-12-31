@@ -226,7 +226,12 @@ the client falls back to local simulation until one is.
 Drones collide with each other with real momentum transfer, resolved
 on the server: the rammed drone counts as half mass, so you plough
 through and they launch — drone bowling works. Bumps play the bouncy
-collision sound on both sides.
+collision sound on both sides. A hard knock (approach ≥ 2.5 m/s)
+**stuns** the victim: thrust and brake die for ~0.6–2.5 s (scaled by
+impact), towed salvage drops, and their tracker shows 💫. Braking
+cancels only your own momentum — gravity-imparted velocity is tracked
+separately and brake cannot touch it, so in the gravity well you keep
+falling and escape takes thrust.
 
 **Friend trackers:** every other drone gets a HUD marker (name,
 distance, drone colour) that clamps to the screen edge with an arrow
