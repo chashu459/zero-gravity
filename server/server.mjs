@@ -33,7 +33,7 @@ const { buildColliders } = require('../server-dist/world/shipEnvironment.js');
 const { stepMovement, NEUTRAL_INTENT } = require('../server-dist/physics/movement.js');
 const { collideWithDrones } = require('../server-dist/physics/droneCollision.js');
 const { resolveCollisions, DEFAULT_COLLISION_OPTIONS } = require('../server-dist/physics/colliders.js');
-const { playerBasis } = require('../server-dist/player/playerState.js');
+const { playerBasis, createPlayerState } = require('../server-dist/player/playerState.js');
 const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfig.js');
 
 const COLLIDERS = buildColliders();
@@ -361,11 +361,12 @@ wss.on('connection', (ws) => {
     id,
     name: `Drone-${id}`,
     color: PLAYER_COLORS[(id - 1) % PLAYER_COLORS.length],
+    // Shared constructor so new PlayerState fields can never be missing
+    // server-side (that crashed the sim twice: gravityVelocity-era and
+    // prevThrust). Only the spawn position is staggered per player.
     state: {
+      ...createPlayerState(),
       position: { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 },
-      velocity: { x: 0, y: 0, z: 0 },
-      gravityVelocity: { x: 0, y: 0, z: 0 },
-      orientation: { x: 0, y: 0, z: 0, w: 1 },
     },
     intent: { ...NEUTRAL_INTENT },
     stunnedUntil: 0,

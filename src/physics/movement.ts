@@ -104,6 +104,9 @@ export function stepMovement(
   // Initial thrust impulse: a small immediate kick when input begins, so
   // starting from rest feels responsive; sustained thrust is unchanged
   // acceleration and momentum rules are untouched.
+  // Defensive: state objects built outside createPlayerState (server
+  // spawn) may lack newer fields; never crash the sim over it.
+  state.prevThrust ??= { forward: 0, right: 0, head: 0 };
   const kickLocal = thrustKickDirection(state.prevThrust, intent);
   if (kickLocal && config.thrustImpulse > 0) {
     const kickWorld = add(
