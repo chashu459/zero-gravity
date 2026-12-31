@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { CollisionSound } from './audio/collisionSound';
-import { createFirstPersonCamera, syncCameraToPlayer } from './camera/firstPersonCamera';
+import { createFirstPersonCamera, projectDirection, syncCameraToPlayer } from './camera/firstPersonCamera';
 import {
   clearSavedMovementConfig,
   DEFAULT_MOVEMENT_CONFIG,
@@ -328,6 +328,27 @@ export class App {
     this.heldSalvage = null;
   }
 
+  /** In-view friends get a pulsing ring; out-of-view get the edge arrow. */
+  private updateDroneHighlights(): void {
+    const aspect = window.innerWidth / window.innerHeight;
+    const pulse = 1 + Math.sin(performance.now() / 280) * 0.08;
+    for (const drone of this.remoteDrones.values()) {
+      const ring = drone.model.getObjectByName('highlight-ring');
+      if (!ring) continue;
+      const toDrone = {
+        x: drone.model.position.x - this.player.position.x,
+        y: drone.model.position.y - this.player.position.y,
+        z: drone.model.position.z - this.player.position.z,
+      };
+      const projected = projectDirection(toDrone, this.player, this.config.fieldOfView, aspect);
+      ring.visible = this.config.showFriendTrackers && !projected.clamped && !projected.behind;
+      if (ring.visible) {
+        ring.lookAt(this.camera.position);
+        ring.scale.setScalar(pulse);
+      }
+    }
+  }
+
   /** Repo-style tractor beam: glowing cone + light from holder to item. */
   private updateTractorBeams(): void {
     const held = this.salvageObjects.heldItems();
@@ -547,6 +568,7 @@ export class App {
 
     this.salvageObjects.update(frameDt);
     this.updateTractorBeams();
+    this.updateDroneHighlights();
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
       this.heldSalvage = null;
     }

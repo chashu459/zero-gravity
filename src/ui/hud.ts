@@ -95,9 +95,10 @@ export class Hud {
   }
 
   /**
-   * Friend trackers: a marker per remote drone. On-screen it sits on the
-   * drone; off-screen or behind, it clamps to the screen edge with an
-   * arrow pointing the way to turn. Name + distance always shown.
+   * Friend trackers: one arrow per remote drone. In view, no marker (the
+   * drone itself is highlighted in 3D). Out of view — including behind —
+   * the arrow orbits the screen edge at the angle you'd turn to face
+   * them, with name + distance.
    */
   updateTrackers(
     player: PlayerState,
@@ -121,36 +122,35 @@ export class Hud {
         const toFriend = sub(friend.position, player.position);
         const distance = length(toFriend);
         const projected = projectDirection(toFriend, player, config.fieldOfView, aspect);
-        const x = (projected.ndcX * 0.5 + 0.5) * window.innerWidth;
-        const y = (0.5 - projected.ndcY * 0.5) * window.innerHeight;
+        const inView = !projected.clamped && !projected.behind;
+        element.style.display = inView ? 'none' : '';
+        if (inView) continue;
+        // Turn direction: behind-you flips the projected signs, so flip
+        // them back — behind-left puts the arrow on the left edge.
+        const sign = projected.behind ? -1 : 1;
+        const angle = Math.atan2(
+          -sign * projected.rawNdcY * window.innerHeight,
+          sign * projected.rawNdcX * window.innerWidth,
+        );
+        // Orbit the screen edge: ellipse inset from the borders.
+        const inset = 56;
+        const radiusX = window.innerWidth / 2 - inset;
+        const radiusY = window.innerHeight / 2 - inset;
+        const x = window.innerWidth / 2 + Math.cos(angle) * radiusX;
+        const y = window.innerHeight / 2 + Math.sin(angle) * radiusY;
         const colorCss = `#${friend.color.toString(16).padStart(6, '0')}`;
         element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         element.style.color = colorCss;
-        element.style.opacity = distance < 4 && !projected.clamped ? '0.35' : '0.95';
+        element.style.opacity = '0.95';
         const arrow = element.firstElementChild as HTMLSpanElement;
         const labelEl = element.lastElementChild as HTMLSpanElement;
-        if (projected.clamped) {
-          // True direction angle from unclamped NDC (aspect-corrected),
-          // not the angle to the clamped edge point.
-          const angle = Math.atan2(
-            -projected.rawNdcY * window.innerHeight,
-            projected.rawNdcX * window.innerWidth,
-          );
-          arrow.style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
-          arrow.style.opacity = '1';
-          labelEl.style.transform =
-            x > window.innerWidth - 180
-              ? 'translate(calc(-100% - 14px), -50%)'
-              : 'translate(14px, -50%)';
-        } else {
-          arrow.style.opacity = '0';
-          labelEl.style.transform = 'translate(-50%, -160%)';
-        }
-        const label = element.lastElementChild as HTMLSpanElement;
-        label.textContent = `${friend.name} · ${distance.toFixed(0)}m`;
-        // No behind marker: the rear PiP covers that hemisphere, and an
-        // edge arrow for behind-you read as front-offscreen.
-        element.style.display = projected.behind ? 'none' : '';
+        arrow.style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
+        arrow.style.opacity = '1';
+        labelEl.style.transform =
+          x > window.innerWidth - 180
+            ? 'translate(calc(-100% - 14px), -50%)'
+            : 'translate(14px, -50%)';
+        labelEl.textContent = `${friend.name} · ${distance.toFixed(0)}m`;
       }
     }
     for (const [id, element] of this.trackerElements) {

@@ -72,6 +72,21 @@ export function createDroneModel(color: number, name: string): THREE.Group {
   group.add(headLight);
 
   group.add(createNameSprite(name, color));
+  // In-view highlight ring (billboarded + pulsed by the app, hidden
+  // when the friend is out of view and the edge arrow takes over).
+  const highlight = new THREE.Mesh(
+    new THREE.RingGeometry(0.52, 0.6, 40),
+    new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  highlight.name = 'highlight-ring';
+  highlight.visible = false;
+  group.add(highlight);
   return group;
 }
 
