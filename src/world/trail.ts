@@ -7,8 +7,8 @@
 
 import * as THREE from 'three';
 
-const MAX_PARTICLES = 6000;
-const LIFE = 8; // seconds
+const MAX_PARTICLES = 8000;
+const LIFE = 12; // seconds
 
 interface Particle {
   alive: boolean;
@@ -115,7 +115,7 @@ export class SmokeTrails {
         const dy = (this.positions[i * 3 + 1] ?? 0) - cameraPosition.y;
         const dz = (this.positions[i * 3 + 2] ?? 0) - cameraPosition.z;
         const dist = Math.hypot(dx, dy, dz);
-        if (dist < 2.5) dim *= (dist / 2.5) * (dist / 2.5);
+        if (dist < 4) { const t = dist / 4; dim *= t * t * t; }
       }
       this.colors[i * 3] = p.r * dim;
       this.colors[i * 3 + 1] = p.g * dim;
