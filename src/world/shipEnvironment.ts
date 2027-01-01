@@ -19,6 +19,7 @@ import { vec3 } from '../core/vec3';
 import worldData from './worldData.json';
 import type { Collider } from '../physics/colliders';
 import { WorldBuilder } from './components';
+import { GridBuilder } from './gridBuilder';
 import { DIRECTIONS, DARK_STRUCTURE_COLOR, STRUCTURE_COLOR } from './materials';
 
 /** Uniform ship scale: rooms/tunnels/spacing all grow together so the
@@ -437,7 +438,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(20.5, -4, 48.5),
     size: vec3(12, 12, 12),
-    openings: [{ face: 'nz', u: 0, v: 0, width: 4, height: 4 }],
+    openings: [
+      { face: 'nz', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'pz', u: 0, v: 0, width: 3, height: 3 },
+    ],
   });
   b.box(vec3(20.5, -4, 48.5), vec3(8, 0.8, 0.8), STRUCTURE_COLOR);
   b.box(vec3(20.5, -4, 48.5), vec3(0.8, 8, 0.8), STRUCTURE_COLOR);
@@ -583,6 +587,36 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.box(vec3(-14, 2, -18), vec3(1.6, 1.6, 1.6), STRUCTURE_COLOR);
   b.label('CARGO HOLD', vec3(-16, 7.4, -23.9), 'nz', DIRECTIONS.nz.accent);
   b.tunnel({ axis: 2, center: vec3(-16, 4, -26.5), length: 5, width: 3.5, height: 3.5, identity: DIRECTIONS.nz });
+
+  // ------------------------------------------------------------------
+  // Grid wing (prototype): 1 m cells beyond the hangar. Carved volumes,
+  // auto-walls, door blocks, a tunnel split. See gridBuilder.ts.
+  // ------------------------------------------------------------------
+  const grid = new GridBuilder();
+  grid
+    // Entry tunnel from hangar (3x3 bore).
+    .carve([19, -6, 54], [22, -3, 58])
+    // Room A: 8 m cube.
+    .carve([16, -8, 58], [24, 0, 66])
+    // Room B: adjacent, shares A's +X wall.
+    .carve([24, -8, 58], [30, -2, 64])
+    // Tunnel split upward from A (3x3 bore).
+    .carve([19, 0, 60], [22, 4, 63])
+    // Room C above.
+    .carve([16, 4, 58], [24, 10, 66])
+    // Door block A->B: 2x2 hole offset in the shared wall (x=24 plane,
+    // cells on A's side are x=23).
+    .doorBlock(0, 23, [-6, -4], [60, 62], 'px')
+    // Door block A->C is the bore itself; entry door A side:
+    .doorBlock(2, 58, [19, 22], [-6, -3], 'nz');
+  grid.build(b);
+  b.sphere(vec3(20, -4, 62), 1.6, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
+  b.box(vec3(27, -5, 61), vec3(2, 2, 2), DARK_STRUCTURE_COLOR);
+  b.frameGate(vec3(20, 7, 62), 1, 5, DIRECTIONS.py.accent);
+  b.pad(vec3(20, 9.85, 62), vec3(5, 0.3, 5), 'boost');
+  b.label('GRID WING', vec3(20, -1.2, 65.8), 'pz', DIRECTIONS.pz.accent);
+  b.label('GRID ANNEX', vec3(27, -2.8, 63.8), 'pz', DIRECTIONS.px.accent);
+  b.label('GRID LOFT', vec3(20, 9.2, 65.8), 'pz', DIRECTIONS.py.accent);
 
   // ------------------------------------------------------------------
   // Ship dressing: section labels, cargo, damaged passage.
