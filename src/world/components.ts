@@ -449,15 +449,16 @@ export class WorldBuilder {
     addWall(vAxis, 1, spec.height, spec.width + 2 * clearance);
     addWall(vAxis, -1, spec.height, spec.width + 2 * clearance);
 
-    // Guide strips on all four walls, embedded slightly into the wall.
+    // Guide light strips on all four walls, embedded flush in the wall
+    // surface (5 mm proud only to avoid z-fighting) — not raised bars.
     const strip = 0.12;
     const addStrip = (offsetAxis: AxisIndex, sign: 1 | -1, crossSize: number) => {
       const c: [number, number, number] = [...centerCoords];
       const s: [number, number, number] = [strip, strip, strip];
       c[offsetAxis] =
-        (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + clearance - 0.01);
+        (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + clearance + 0.015);
       s[spec.axis] = spec.length;
-      s[offsetAxis] = 0.05;
+      s[offsetAxis] = 0.04;
       const otherAxis = offsetAxis === uAxis ? vAxis : uAxis;
       s[otherAxis] = strip;
       this.box(fromAxes(c), fromAxes(s), spec.identity.accent, {
@@ -471,11 +472,11 @@ export class WorldBuilder {
     addStrip(vAxis, 1, spec.height);
     addStrip(vAxis, -1, spec.height);
 
-    // Ring frames.
+    // Ring light frames, embedded flush in the walls like the strips.
     const ringEvery = spec.ringEvery ?? 4;
     if (ringEvery > 0) {
-      const bar = 0.14;
-      const inset = 0.1;
+      const bar = 0.06;
+      const inset = -clearance + 0.02;
       for (
         let along = -spec.length / 2 + ringEvery;
         along < spec.length / 2 - 0.5;

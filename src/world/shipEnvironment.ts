@@ -124,6 +124,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     openings: [
       { face: 'nx', u: 0, v: 0, width: 4, height: 4 },
       { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
     ],
   });
   b.sphere(vec3(32, 0, -6), 1.6, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
@@ -168,6 +169,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
       { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
       { face: 'nz', u: 0, v: 0, width: 3.5, height: 3.5 },
       { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'pz', u: 0, v: 0, width: 4, height: 4 },
     ],
   });
   b.pad(vec3(-27.5, -3, 4), vec3(1.2, 1.2, 1.2), 'padded');
@@ -217,7 +219,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(-27.5, 13, 4),
     size: vec3(7, 7, 7),
-    openings: [{ face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   b.frameGate(vec3(-27.5, 13, 4), 0, 4, DIRECTIONS.py.accent);
 
@@ -238,6 +243,8 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     openings: [
       { face: 'ny', u: 0, v: 0, width: 4, height: 4 },
       { face: 'pz', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'px', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'nx', u: 1, v: 0, width: 3.5, height: 3.5 },
     ],
   });
   b.frameGate(vec3(-4, 30, 3), 1, 6, DIRECTIONS.py.accent);
@@ -278,6 +285,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     openings: [
       { face: 'py', u: 0, v: 0, width: 4, height: 4 },
       { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'pz', u: 0, v: 0, width: 4, height: 4 },
     ],
   });
   b.sphere(vec3(6.5, -25, -5), 1.8, STRUCTURE_COLOR, DIRECTIONS.ny.accent, 'padded');
@@ -302,10 +310,19 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   // ------------------------------------------------------------------
   // +Z (rose ✚): long tunnel to a larger chamber, branch along +X.
   // ------------------------------------------------------------------
+  // Spine tunnel in two segments: a junction chamber splits it midway.
   b.tunnel({
     axis: 2,
-    center: vec3(3, -4, 19),
-    length: 16,
+    center: vec3(3, -4, 13.25),
+    length: 4.5,
+    width: 4,
+    height: 4,
+    identity: DIRECTIONS.pz,
+  });
+  b.tunnel({
+    axis: 2,
+    center: vec3(3, -4, 24.75),
+    length: 4.5,
     width: 4,
     height: 4,
     identity: DIRECTIONS.pz,
@@ -337,6 +354,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     openings: [
       { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
       { face: 'pz', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'nz', u: -2.5, v: 0, width: 3.5, height: 3.5 },
     ],
   });
   b.sphere(vec3(20.5, -4, 32.5), 1.9, STRUCTURE_COLOR, DIRECTIONS.px.accent);
@@ -346,8 +364,18 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   // ------------------------------------------------------------------
   b.tunnel({
     axis: 2,
-    center: vec3(-3, 4, -20),
-    length: 18,
+    center: vec3(-3, 4, -13.875),
+    length: 5.75,
+    width: 3,
+    height: 3,
+    identity: DIRECTIONS.nz,
+    ringEvery: 3,
+    ringSurface: 'bouncy',
+  });
+  b.tunnel({
+    axis: 2,
+    center: vec3(-3, 4, -26.125),
+    length: 5.75,
     width: 3,
     height: 3,
     identity: DIRECTIONS.nz,
@@ -373,7 +401,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(45.5, 20, -4),
     size: vec3(9, 9, 9),
-    openings: [{ face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'ny', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   b.sphere(vec3(45.5, 20, -4), 2.0, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
   b.pad(vec3(49.92, 20, -4), vec3(0.35, 6, 6), 'boost');
@@ -419,11 +450,139 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(-18, 4, -33),
     size: vec3(8, 8, 8),
-    openings: [{ face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 }],
+    openings: [
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'pz', u: 2, v: 0, width: 3.5, height: 3.5 },
+    ],
   });
   b.frameGate(vec3(-18, 4, -33), 0, 4.5, DIRECTIONS.nx.accent);
   b.pad(vec3(-21.92, 4, -33), vec3(0.35, 5, 5), 'padded');
   b.label('AIRLOCK', vec3(-18, 7.4, -36.9), 'nz', DIRECTIONS.nx.accent);
+
+  // ------------------------------------------------------------------
+  // Room-to-room mediums + interconnect loops. Not everything is
+  // room-tunnel-room: these share walls or close loops between branches.
+  // ------------------------------------------------------------------
+  // Med Bay: shares the crew junction's +Z wall directly.
+  b.room({
+    center: vec3(-27.5, -3, 13),
+    size: vec3(9, 9, 9),
+    openings: [{ face: 'nz', u: 0, v: 0, width: 4, height: 4 }],
+  });
+  b.box(vec3(-30, -3, 15), vec3(3, 0.7, 1.6), STRUCTURE_COLOR);
+  b.box(vec3(-25, -3, 15), vec3(3, 0.7, 1.6), STRUCTURE_COLOR);
+  b.sphere(vec3(-27.5, 0, 11), 1.1, STRUCTURE_COLOR, DIRECTIONS.nx.accent, 'padded');
+  b.label('MED BAY', vec3(-27.5, 0.8, 17.4), 'pz', DIRECTIONS.nx.accent);
+
+  // Hydroponics: shares observation's +X wall directly.
+  b.room({
+    center: vec3(6.5, 30, 3),
+    size: vec3(11, 11, 11),
+    openings: [{ face: 'nx', u: 0, v: 0, width: 4, height: 4 }],
+  });
+  b.box(vec3(6.5, 26.5, 3), vec3(7, 0.6, 2), STRUCTURE_COLOR);
+  b.box(vec3(6.5, 33.5, 3), vec3(7, 0.6, 2), STRUCTURE_COLOR);
+  b.sphere(vec3(9, 30, 6), 1.4, STRUCTURE_COLOR, DIRECTIONS.py.accent, 'bouncy');
+  b.sphere(vec3(4, 30, 0), 1.0, STRUCTURE_COLOR, DIRECTIONS.py.accent);
+  b.label('HYDROPONICS', vec3(6.5, 34.9, -2.4), 'nz', DIRECTIONS.py.accent);
+
+  // Workshop: shares storage's +Z wall directly.
+  b.room({
+    center: vec3(4, -27.5, 6),
+    size: vec3(9, 9, 9),
+    openings: [{ face: 'nz', u: 0, v: 0, width: 4, height: 4 }],
+  });
+  b.box(vec3(1, -30, 8), vec3(2.4, 2.4, 2.4), DARK_STRUCTURE_COLOR);
+  b.box(vec3(7, -25, 4), vec3(1.8, 1.8, 1.8), STRUCTURE_COLOR);
+  b.frameGate(vec3(4, -27.5, 6), 2, 4.5, DIRECTIONS.ny.accent);
+  b.pad(vec3(4, -31.92, 6), vec3(6, 0.35, 6), 'bouncy');
+  b.label('WORKSHOP', vec3(4, -23.6, 10.4), 'pz', DIRECTIONS.ny.accent);
+
+  // Atrium loop: crew +Y room up to a medium atrium, across into
+  // observation — the -X and +Y branches now connect without the bay.
+  b.tunnel({ axis: 1, center: vec3(-27.5, 20.25, 4), length: 7.5, width: 3.5, height: 3.5, identity: DIRECTIONS.py });
+  b.room({
+    center: vec3(-23, 30, 4),
+    size: vec3(12, 12, 12),
+    openings: [
+      { face: 'ny', u: -4.5, v: 0, width: 3.5, height: 3.5 },
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.sphere(vec3(-23, 30, 4), 2.2, STRUCTURE_COLOR, DIRECTIONS.py.accent, 'bouncy');
+  b.box(vec3(-26, 34, 7), vec3(3, 0.7, 0.7), STRUCTURE_COLOR);
+  b.label('ATRIUM', vec3(-23, 35.4, -1.9), 'nz', DIRECTIONS.py.accent);
+  b.tunnel({ axis: 0, center: vec3(-13, 30, 4), length: 8, width: 3.5, height: 3.5, identity: DIRECTIONS.px });
+
+  // Coolant Loop: reactor annex down to a medium room, back into the +X
+  // chamber — engineering gains a second way in/out that skips the node.
+  b.tunnel({ axis: 1, center: vec3(45.5, 12, -4), length: 7, width: 3.5, height: 3.5, identity: DIRECTIONS.ny });
+  b.room({
+    center: vec3(45.5, 3, -4),
+    size: vec3(10, 10, 10),
+    openings: [
+      { face: 'py', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.box(vec3(45.5, 3, -4), vec3(0.8, 7, 0.8), STRUCTURE_COLOR);
+  b.sphere(vec3(48, 6, -1), 1.3, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'padded');
+  b.label('COOLANT LOOP', vec3(45.5, 7.4, -8.9), 'nz', DIRECTIONS.px.accent);
+  b.tunnel({ axis: 0, center: vec3(37.75, 3, -4), length: 5.5, width: 3.5, height: 3.5, identity: DIRECTIONS.nx });
+
+  // ------------------------------------------------------------------
+  // Tunnel splits: junction chambers where a tunnel forks.
+  // ------------------------------------------------------------------
+  // Spine junction: tunnel forks +X to the Fuel Depot, which loops +Z
+  // into the hangar-branch room.
+  b.room({
+    center: vec3(3, -4, 19),
+    size: vec3(7, 7, 7),
+    openings: [
+      { face: 'nz', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'pz', u: 0, v: 0, width: 4, height: 4 },
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.sphere(vec3(1, -1.5, 21), 1.0, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
+  b.tunnel({ axis: 0, center: vec3(10, -4, 19), length: 7, width: 3.5, height: 3.5, identity: DIRECTIONS.px });
+  b.room({
+    center: vec3(18, -4, 19),
+    size: vec3(9, 9, 9),
+    openings: [
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'pz', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.box(vec3(18, -4, 19), vec3(0.8, 0.8, 6), STRUCTURE_COLOR);
+  b.sphere(vec3(20.5, -1.5, 16.5), 1.2, STRUCTURE_COLOR, DIRECTIONS.pz.accent);
+  b.label('FUEL DEPOT', vec3(18, -0.1, 14.9), 'nz', DIRECTIONS.pz.accent);
+  b.tunnel({ axis: 2, center: vec3(18, -4, 26), length: 5, width: 3.5, height: 3.5, identity: DIRECTIONS.pz });
+
+  // Docking junction: the narrow tunnel forks -X to the Cargo Hold,
+  // which loops -Z into the airlock.
+  b.room({
+    center: vec3(-3, 4, -20),
+    size: vec3(6.5, 6.5, 6.5),
+    openings: [
+      { face: 'pz', u: 0, v: 0, width: 3, height: 3 },
+      { face: 'nz', u: 0, v: 0, width: 3, height: 3 },
+      { face: 'nx', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.tunnel({ axis: 0, center: vec3(-9.25, 4, -20), length: 6, width: 3.5, height: 3.5, identity: DIRECTIONS.nx });
+  b.room({
+    center: vec3(-16, 4, -20),
+    size: vec3(8, 8, 8),
+    openings: [
+      { face: 'px', u: 0, v: 0, width: 3.5, height: 3.5 },
+      { face: 'nz', u: 0, v: 0, width: 3.5, height: 3.5 },
+    ],
+  });
+  b.box(vec3(-18, 6, -22), vec3(2.2, 2.2, 2.2), DARK_STRUCTURE_COLOR);
+  b.box(vec3(-14, 2, -18), vec3(1.6, 1.6, 1.6), STRUCTURE_COLOR);
+  b.label('CARGO HOLD', vec3(-16, 7.4, -23.9), 'nz', DIRECTIONS.nz.accent);
+  b.tunnel({ axis: 2, center: vec3(-16, 4, -26.5), length: 5, width: 3.5, height: 3.5, identity: DIRECTIONS.nz });
 
   // ------------------------------------------------------------------
   // Ship dressing: section labels, cargo, damaged passage.
