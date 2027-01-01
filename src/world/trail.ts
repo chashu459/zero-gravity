@@ -91,7 +91,7 @@ export class SmokeTrails {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, cameraPosition?: THREE.Vector3): void {
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = this.particles[i];
       if (!p || !p.alive) continue;
@@ -108,7 +108,15 @@ export class SmokeTrails {
       this.positions[i * 3 + 1] = (this.positions[i * 3 + 1] ?? 0) + p.vy * dt;
       this.positions[i * 3 + 2] = (this.positions[i * 3 + 2] ?? 0) + p.vz * dt;
       const fade = 1 - p.age / LIFE;
-      const dim = Math.sqrt(fade) * 0.7;
+      let dim = Math.sqrt(fade) * 0.7;
+      if (cameraPosition) {
+        // Don't blind the pilot turning into their own trail.
+        const dx = (this.positions[i * 3] ?? 0) - cameraPosition.x;
+        const dy = (this.positions[i * 3 + 1] ?? 0) - cameraPosition.y;
+        const dz = (this.positions[i * 3 + 2] ?? 0) - cameraPosition.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist < 2.5) dim *= (dist / 2.5) * (dist / 2.5);
+      }
       this.colors[i * 3] = p.r * dim;
       this.colors[i * 3 + 1] = p.g * dim;
       this.colors[i * 3 + 2] = p.b * dim;

@@ -743,7 +743,7 @@ export class App {
     for (const [id, drone] of this.remoteDrones) {
       this.smokeTrails.emit(`drone:${id}`, drone.model.position, drone.velocity, drone.color, frameDt);
     }
-    this.smokeTrails.update(frameDt);
+    this.smokeTrails.update(frameDt, this.camera.position);
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
       this.heldSalvage = null;
     }
