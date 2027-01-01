@@ -7,8 +7,8 @@
 
 import * as THREE from 'three';
 
-const MAX_PARTICLES = 3600;
-const LIFE = 3.2; // seconds
+const MAX_PARTICLES = 6000;
+const LIFE = 8; // seconds
 
 interface Particle {
   alive: boolean;
@@ -45,7 +45,7 @@ export class SmokeTrails {
     // Park dead particles far away.
     for (let i = 0; i < MAX_PARTICLES; i++) this.positions[i * 3 + 1] = -9999;
     const material = new THREE.PointsMaterial({
-      size: 0.85,
+      size: 0.5,
       map: makePuffTexture(),
       vertexColors: true,
       transparent: true,
@@ -65,7 +65,7 @@ export class SmokeTrails {
   emit(id: string, position: THREE.Vector3, velocity: THREE.Vector3, color: number, dt: number): void {
     const speed = velocity.length();
     if (speed < 0.8) return;
-    const rate = Math.min(90, speed * 7); // particles per second
+    const rate = Math.min(60, speed * 5); // particles per second
     const acc = (this.spawnAccumulator.get(id) ?? 0) + rate * dt;
     const count = Math.floor(acc);
     this.spawnAccumulator.set(id, acc - count);
@@ -108,7 +108,7 @@ export class SmokeTrails {
       this.positions[i * 3 + 1] = (this.positions[i * 3 + 1] ?? 0) + p.vy * dt;
       this.positions[i * 3 + 2] = (this.positions[i * 3 + 2] ?? 0) + p.vz * dt;
       const fade = 1 - p.age / LIFE;
-      const dim = fade * fade * 0.5;
+      const dim = Math.sqrt(fade) * 0.5;
       this.colors[i * 3] = p.r * dim;
       this.colors[i * 3 + 1] = p.g * dim;
       this.colors[i * 3 + 2] = p.b * dim;
