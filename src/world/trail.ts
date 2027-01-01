@@ -45,11 +45,11 @@ export class SmokeTrails {
     // Park dead particles far away.
     for (let i = 0; i < MAX_PARTICLES; i++) this.positions[i * 3 + 1] = -9999;
     const material = new THREE.PointsMaterial({
-      size: 0.5,
+      size: 0.65,
       map: makePuffTexture(),
       vertexColors: true,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.3,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -108,7 +108,7 @@ export class SmokeTrails {
       this.positions[i * 3 + 1] = (this.positions[i * 3 + 1] ?? 0) + p.vy * dt;
       this.positions[i * 3 + 2] = (this.positions[i * 3 + 2] ?? 0) + p.vz * dt;
       const fade = 1 - p.age / LIFE;
-      const dim = Math.sqrt(fade) * 0.5;
+      const dim = Math.sqrt(fade) * 0.7;
       this.colors[i * 3] = p.r * dim;
       this.colors[i * 3 + 1] = p.g * dim;
       this.colors[i * 3 + 2] = p.b * dim;
