@@ -193,15 +193,26 @@ export function stepMovement(
 
   // 4. Integrate position, then resolve collisions with surface response
   //    (panel slide / bouncy reflect / padded absorb / boost launch).
-  state.position = add(state.position, scale(state.velocity, dt));
-  const resolved = resolveCollisions(state.position, state.velocity, config.playerRadius, colliders, {
-    bounceRestitution: config.bounceRestitution,
-    panelRestitution: config.panelRestitution,
-    boostSpeed: config.boostSpeed,
-    dt,
-  });
-  state.position = resolved.position;
-  state.velocity = resolved.velocity;
+  //    Substepped so a fast drone can never cross a thin wall panel's
+  //    mid-plane in one step (the resolver would exit it through the
+  //    far face — clipping through).
+  const travel = length(state.velocity) * dt;
+  const substeps = Math.max(1, Math.min(24, Math.ceil(travel / 0.07)));
+  let strongestEvent: CollisionEvent | null = null;
+  for (let i = 0; i < substeps; i++) {
+    state.position = add(state.position, scale(state.velocity, dt / substeps));
+    const resolved = resolveCollisions(state.position, state.velocity, config.playerRadius, colliders, {
+      bounceRestitution: config.bounceRestitution,
+      panelRestitution: config.panelRestitution,
+      boostSpeed: config.boostSpeed,
+      dt: dt / substeps,
+    });
+    state.position = resolved.position;
+    state.velocity = resolved.velocity;
+    if (resolved.event && (!strongestEvent || resolved.event.impactSpeed > strongestEvent.impactSpeed)) {
+      strongestEvent = resolved.event;
+    }
+  }
 
   // 5. Optional speed cap (direction preserved), after collisions so a
   //    boost pad cannot exceed it either.
@@ -212,7 +223,7 @@ export function stepMovement(
     }
   }
 
-  return resolved.event;
+  return strongestEvent;
 }
 
 /** Convenience for HUD/tests: current speed in m/s. */

@@ -90,3 +90,16 @@ describe('collision sound mapping', () => {
     expect(impactGain(1)).toBeLessThanOrEqual(0.55);
   });
 });
+
+describe('thin wall tunnelling', () => {
+  it('fast drone at server tick rate does not clip through a grid wall', () => {
+    // 0.42 m panel (grid wall in-world), 14 m/s, 60 Hz server tick.
+    const thin = aabbFromCenterSize(vec3(0, 0, -2.21), vec3(10, 10, 0.42), 'panel');
+    const player = createPlayerState();
+    player.velocity = vec3(0, 0, -14);
+    for (let i = 0; i < 60; i++) {
+      stepMovement(player, NEUTRAL_INTENT, config, [thin], 1 / 60);
+      expect(player.position.z).toBeGreaterThan(-2.21);
+    }
+  });
+});
