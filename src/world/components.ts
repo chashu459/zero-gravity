@@ -444,10 +444,11 @@ export class WorldBuilder {
       const otherAxis = offsetAxis === uAxis ? vAxis : uAxis;
       c[offsetAxis] =
         (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + clearance + t / 2);
-      // Walls extend 0.45 past each end into the rooms as a frame lip.
-      // Ending flush with the room's inner wall face put tunnel end-faces
-      // coplanar with that wall around the opening — flashing.
-      s[spec.axis] = spec.length + 0.9;
+      // Walls end mid-wall-thickness (0.3 into each room's wall): flush
+      // with the room, nothing sticks out, and the end faces are buried
+      // inside the wall panels. Ending exactly at the inner face put
+      // them coplanar with that wall around the opening — flashing.
+      s[spec.axis] = spec.length + 0.6;
       s[offsetAxis] = t;
       s[otherAxis] = spanSize;
       const identity = DIRECTIONS[faceIdFor(offsetAxis, sign)];
@@ -467,7 +468,7 @@ export class WorldBuilder {
       const s: [number, number, number] = [strip, strip, strip];
       c[offsetAxis] =
         (centerCoords[offsetAxis] ?? 0) + sign * (crossSize / 2 + clearance + 0.015);
-      s[spec.axis] = spec.length + 0.9;
+      s[spec.axis] = spec.length + 0.6;
       s[offsetAxis] = 0.04;
       const otherAxis = offsetAxis === uAxis ? vAxis : uAxis;
       s[otherAxis] = strip;
