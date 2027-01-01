@@ -7,8 +7,8 @@
 
 import * as THREE from 'three';
 
-const MAX_PARTICLES = 2400;
-const LIFE = 1.6; // seconds
+const MAX_PARTICLES = 3600;
+const LIFE = 3.2; // seconds
 
 interface Particle {
   alive: boolean;
