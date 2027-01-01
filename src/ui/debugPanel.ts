@@ -514,7 +514,7 @@ export class DebugPanel {
     return !this.container.classList.contains('hidden');
   }
 
-  updateReadouts(player: PlayerState, gravityStrength = 0): void {
+  updateReadouts(player: PlayerState, gravityStrength = 0, fps = 0, worstFrameMs = 0): void {
     if (!this.isVisible) return;
     const basis = playerBasis(player);
     const q = player.orientation;
@@ -525,6 +525,7 @@ export class DebugPanel {
       `head&nbsp;&nbsp;${fmtVec(basis.head, 2)}<br>` +
       `right&nbsp;${fmtVec(basis.right, 2)}<br>` +
       `quat&nbsp;&nbsp;(${q.x.toFixed(3)}, ${q.y.toFixed(3)}, ${q.z.toFixed(3)}, ${q.w.toFixed(3)})<br>` +
-      `grav&nbsp;&nbsp;${gravityStrength.toFixed(2)} m/s² at drone`;
+      `grav&nbsp;&nbsp;${gravityStrength.toFixed(2)} m/s² at drone<br>` +
+      `fps&nbsp;&nbsp;&nbsp;${fps.toFixed(0)} &nbsp;worst frame ${worstFrameMs.toFixed(1)} ms`;
   }
 }

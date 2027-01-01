@@ -134,6 +134,8 @@ export class App {
   private ownColor = 0x9fd8ff;
   private spraying = false;
   private sprayCooldown = 0;
+  private fpsEma = 60;
+  private worstFrameMs = 0;
   private readonly paintGroup = new THREE.Group();
   private readonly headlamp = new THREE.SpotLight(0xfff2e0, 60, 30, 0.7, 0.5, 1.2);
 
@@ -983,7 +985,10 @@ export class App {
         this.player,
         gravityStrengthAt(this.player.position, this.gravityNode()) *
           gravityPulseScale(Date.now() / 1000),
+        this.fpsEma,
+        this.worstFrameMs,
       );
+      this.worstFrameMs = 0;
     }
   };
 }
