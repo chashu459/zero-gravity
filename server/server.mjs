@@ -188,6 +188,7 @@ const publicPlayer = (player) => ({
   position: [player.state.position.x, player.state.position.y, player.state.position.z],
   velocity: [player.state.velocity.x, player.state.velocity.y, player.state.velocity.z],
   stunned: Date.now() < player.stunnedUntil,
+  heldBy: player.heldBy ?? null,
   orientation: [
     player.state.orientation.x,
     player.state.orientation.y,
@@ -373,6 +374,8 @@ wss.on('connection', (ws) => {
     },
     intent: { ...NEUTRAL_INTENT },
     stunnedUntil: 0,
+    heldBy: null,
+    holdingDrone: null,
     config: { ...DEFAULT_MOVEMENT_CONFIG },
     lastInputAt: Date.now(),
     ws,
@@ -460,7 +463,7 @@ wss.on('connection', (ws) => {
           send(player, { type: 'grabDenied', objectId: message.objectId });
           break;
         }
-        if (salvage.some((entry) => entry.heldBy === id)) {
+        if (salvage.some((entry) => entry.heldBy === id) || player.holdingDrone !== null || player.heldBy !== null) {
           send(player, { type: 'grabDenied', objectId: message.objectId });
           break;
         }
@@ -488,6 +491,32 @@ wss.on('connection', (ws) => {
         }
         break;
       }
+      case 'grabDrone': {
+        const victim = players.get(message.playerId);
+        const deny = () => send(player, { type: 'grabDenied', objectId: `drone:${message.playerId}` });
+        if (!victim || victim.id === id || victim.heldBy !== null) { deny(); break; }
+        if (player.holdingDrone !== null || salvage.some((e) => e.heldBy === id)) { deny(); break; }
+        if (player.heldBy !== null || Date.now() < player.stunnedUntil) { deny(); break; }
+        const dist = Math.hypot(
+          victim.state.position.x - player.state.position.x,
+          victim.state.position.y - player.state.position.y,
+          victim.state.position.z - player.state.position.z,
+        );
+        if (dist > GRAB_RANGE) { deny(); break; }
+        // Vulnerable: victim drops any salvage, loses thrust/brake while held.
+        for (const item of salvage) if (item.heldBy === victim.id) item.heldBy = null;
+        victim.heldBy = id;
+        player.holdingDrone = victim.id;
+        send(victim, { type: 'grabbed', byName: player.name });
+        broadcast({ type: 'chat', from: 'Ship', color: 0xf0a35e, text: `${player.name} grabbed ${victim.name}!`, system: true });
+        break;
+      }
+      case 'releaseDrone': {
+        const victim = players.get(player.holdingDrone);
+        if (victim && victim.heldBy === id) victim.heldBy = null;
+        player.holdingDrone = null;
+        break;
+      }
       case 'resetSalvage': {
         salvage = freshSalvage();
         broadcast({ type: 'salvage', salvage: publicSalvage(), collected: 0, total: salvage.length });
@@ -506,6 +535,10 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    const heldVictim = players.get(player.holdingDrone);
+    if (heldVictim && heldVictim.heldBy === id) heldVictim.heldBy = null;
+    const holder = players.get(player.heldBy);
+    if (holder && holder.holdingDrone === id) holder.holdingDrone = null;
     for (const item of salvage) {
       if (item.heldBy === id) {
         item.heldBy = null;
@@ -632,7 +665,7 @@ setInterval(() => {
     // Intent expires: a paused/hidden client stops thrusting, but its
     // drone keeps drifting under server physics.
     const intent =
-      now - player.lastInputAt > 600 || now < player.stunnedUntil
+      now - player.lastInputAt > 600 || now < player.stunnedUntil || player.heldBy !== null
         ? NEUTRAL_INTENT
         : player.intent;
     const gravityNode = {
@@ -664,6 +697,7 @@ setInterval(() => {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i];
       const b = list[j];
+      if (a.holdingDrone === b.id || b.holdingDrone === a.id) continue;
       const result = collideWithDrones(
         a.state.position,
         a.state.velocity,
@@ -701,6 +735,9 @@ setInterval(() => {
             for (const item of salvage) {
               if (item.heldBy === victim.id) item.heldBy = null;
             }
+            const dropped = players.get(victim.holdingDrone);
+            if (dropped && dropped.heldBy === victim.id) dropped.heldBy = null;
+            victim.holdingDrone = null;
             send(victim, { type: 'stunned', seconds: Math.min(2.5, duration) });
           }
         }
@@ -744,6 +781,32 @@ setInterval(() => {
     item.position = item.position.map((v, axis) => v + item.velocity[axis] * TICK_DT);
     collideSalvage(item, TICK_DT, holder.config.salvageBounceScale ?? 1);
     checkDeposit(item, holder.name);
+  }
+
+  // Held drones tow 2.6 m in front of their holder, spring-damper like
+  // salvage. Victim intent is neutralised above (vulnerable).
+  for (const holder of players.values()) {
+    if (holder.holdingDrone === null) continue;
+    const victim = players.get(holder.holdingDrone);
+    if (!victim || victim.heldBy !== holder.id) { holder.holdingDrone = null; continue; }
+    const basis = playerBasis(holder.state);
+    const target = {
+      x: holder.state.position.x + basis.forward.x * 2.6,
+      y: holder.state.position.y + basis.forward.y * 2.6,
+      z: holder.state.position.z + basis.forward.z * 2.6,
+    };
+    const SPRING_K = 14;
+    const DAMPING = 5;
+    for (const axis of ['x', 'y', 'z']) {
+      const accel = SPRING_K * (target[axis] - victim.state.position[axis]) - DAMPING * victim.state.velocity[axis];
+      victim.state.velocity[axis] += accel * TICK_DT;
+    }
+    const speed = Math.hypot(victim.state.velocity.x, victim.state.velocity.y, victim.state.velocity.z);
+    if (speed > 18) {
+      victim.state.velocity.x *= 18 / speed;
+      victim.state.velocity.y *= 18 / speed;
+      victim.state.velocity.z *= 18 / speed;
+    }
   }
 
   collideDronesWithSalvage();

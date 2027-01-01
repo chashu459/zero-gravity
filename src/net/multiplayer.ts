@@ -16,6 +16,7 @@ export interface RemotePlayerState {
   velocity: [number, number, number];
   orientation: [number, number, number, number];
   stunned?: boolean;
+  heldBy?: number | null;
 }
 
 export interface SalvageObjectState {
@@ -39,6 +40,7 @@ export interface MultiplayerCallbacks {
   onSalvageCollision: (material: string, surface: string, impactSpeed: number, position: number[]) => void;
   onStunned: (seconds: number) => void;
   onGrabDenied: (objectId: string) => void;
+  onGrabbed: (byName: string) => void;
   onServerOutdated: () => void;
 }
 
@@ -124,6 +126,9 @@ export class MultiplayerClient {
         case 'grabDenied':
           this.callbacks.onGrabDenied(message['objectId'] as string);
           break;
+        case 'grabbed':
+          this.callbacks.onGrabbed(String(message.byName ?? 'someone'));
+          break;
         case 'stunned':
           this.callbacks.onStunned(message['seconds'] as number);
           break;
@@ -202,6 +207,14 @@ export class MultiplayerClient {
 
   release(objectId: string): void {
     this.send({ type: 'release', objectId });
+  }
+
+  grabDrone(playerId: number): void {
+    this.send({ type: 'grabDrone', playerId });
+  }
+
+  releaseDrone(): void {
+    this.send({ type: 'releaseDrone' });
   }
 
   resetSalvage(): void {

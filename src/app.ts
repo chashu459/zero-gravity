@@ -74,6 +74,7 @@ interface RemoteDrone {
   velocity: THREE.Vector3;
   lastUpdate: number;
   stunned: boolean;
+  heldBy: number | null;
 }
 
 const NAME_STORAGE_KEY = 'zero-gravity-salvage:player-name';
@@ -114,6 +115,9 @@ export class App {
   private latestPlayers: RemotePlayerState[] = [];
   private nearestSalvage: { id: string; name: string } | null = null;
   private heldSalvage: { id: string; name: string } | null = null;
+  private nearestDrone: { id: number; name: string } | null = null;
+  private heldDrone: { id: number; name: string } | null = null;
+  private grabbedByName: string | null = null;
   private heldByMouse = false;
   /** Latest authoritative self state from the server (render target). */
   private serverSelf: { position: Vec3; velocity: Vec3 } | null = null;
@@ -213,7 +217,8 @@ export class App {
         else resetPlayerState(this.player);
       },
       onInteract: () => {
-        if (this.heldSalvage) this.releaseHeld();
+        if (this.heldSalvage || this.heldDrone) this.releaseHeld();
+        else if (this.nearestDrone) this.startDragDrone(this.nearestDrone, false);
         else if (this.nearestSalvage) this.startDrag(this.nearestSalvage, false);
       },
       onPointerLockChange: (locked) => {
@@ -231,11 +236,14 @@ export class App {
     // drone (it follows your aim), release to drop/throw it.
     window.addEventListener('mousedown', (event) => {
       if (event.button !== 0 || !document.pointerLockElement) return;
-      if (!this.heldSalvage && this.nearestSalvage) this.startDrag(this.nearestSalvage, true);
+      if (!this.heldSalvage && !this.heldDrone) {
+        if (this.nearestDrone) this.startDragDrone(this.nearestDrone, true);
+        else if (this.nearestSalvage) this.startDrag(this.nearestSalvage, true);
+      }
     });
     window.addEventListener('mouseup', (event) => {
       // Only a mouse-drag releases on mouseup; F-toggle stays held.
-      if (event.button === 0 && this.heldSalvage && this.heldByMouse) this.releaseHeld();
+      if (event.button === 0 && (this.heldSalvage || this.heldDrone) && this.heldByMouse) this.releaseHeld();
     });
 
     // Enter opens chat (and releases the mouse so you can type).
@@ -283,10 +291,16 @@ export class App {
       },
       onGrabDenied: (objectId) => {
         if (this.heldSalvage?.id === objectId) this.heldSalvage = null;
+        if (objectId === `drone:${this.heldDrone?.id}`) this.heldDrone = null;
+      },
+      onGrabbed: (byName) => {
+        this.grabbedByName = byName;
+        this.heldSalvage = null;
       },
       onStunned: (seconds) => {
         this.stunnedUntil = performance.now() + seconds * 1000;
         this.heldSalvage = null;
+        this.heldDrone = null;
       },
       onSalvageCollision: (material, surface, impactSpeed, position) => {
         const dist = Math.hypot(
@@ -366,7 +380,17 @@ export class App {
     this.multiplayer.grabStart(item.id);
   }
 
+  private startDragDrone(drone: { id: number; name: string }, byMouse: boolean): void {
+    this.heldDrone = drone;
+    this.heldByMouse = byMouse;
+    this.multiplayer.grabDrone(drone.id);
+  }
+
   private releaseHeld(): void {
+    if (this.heldDrone) {
+      this.multiplayer.releaseDrone();
+      this.heldDrone = null;
+    }
     if (!this.heldSalvage) return;
     this.multiplayer.release(this.heldSalvage.id);
     this.heldSalvage = null;
@@ -443,7 +467,16 @@ export class App {
 
   /** Repo-style tractor beam: glowing cone + light from holder to item. */
   private updateTractorBeams(): void {
-    const held = this.salvageObjects.heldItems();
+    const held = [
+      ...this.salvageObjects.heldItems(),
+      ...[...this.remoteDrones.entries()]
+        .filter(([, drone]) => drone.heldBy !== null)
+        .map(([id, drone]) => ({
+          id: `drone:${id}`,
+          heldBy: drone.heldBy as number,
+          position: drone.model.position.clone(),
+        })),
+    ];
     const seen = new Set<string>();
     for (const item of held) {
       seen.add(item.id);
@@ -529,6 +562,7 @@ export class App {
           velocity: new THREE.Vector3(...state.velocity),
           lastUpdate: performance.now(),
           stunned: false,
+          heldBy: null,
         };
         this.remoteDrones.set(state.id, drone);
       }
@@ -542,6 +576,7 @@ export class App {
       drone.velocity.set(state.velocity[0], state.velocity[1], state.velocity[2]);
       drone.lastUpdate = performance.now();
       drone.stunned = state.stunned === true;
+      drone.heldBy = state.heldBy ?? null;
     }
   }
 
@@ -684,20 +719,50 @@ export class App {
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
       this.heldSalvage = null;
     }
-    const nearest = this.heldSalvage
+    const nearest = this.heldSalvage || this.heldDrone
       ? null
       : this.salvageObjects.nearestWithin(this.player.position, 5.5);
     this.nearestSalvage = nearest ? { id: nearest.id, name: nearest.name } : null;
+    // Nearest grabbable drone; whichever target is closer wins the click.
+    let nearestDrone: { id: number; name: string; dist: number } | null = null;
+    if (!this.heldSalvage && !this.heldDrone) {
+      for (const [id, drone] of this.remoteDrones) {
+        if (drone.heldBy !== null) continue;
+        const dist = drone.model.position.distanceTo(
+          new THREE.Vector3(this.player.position.x, this.player.position.y, this.player.position.z),
+        );
+        if (dist <= 5.5 && (!nearestDrone || dist < nearestDrone.dist)) {
+          nearestDrone = { id, name: drone.name, dist };
+        }
+      }
+    }
+    const salvageDist = nearest ? nearest.distance : Infinity;
+    if (nearestDrone && nearestDrone.dist > salvageDist) nearestDrone = null;
+    this.nearestDrone = nearestDrone ? { id: nearestDrone.id, name: nearestDrone.name } : null;
+    if (this.nearestDrone) this.nearestSalvage = null;
     this.gameHud.setPrompt(
-      this.heldSalvage
-        ? `Dragging ${this.heldSalvage.name} — tow it into the green DEPOSIT ring in the cargo bay, release to drop`
-        : nearest
-          ? `Hold click — drag ${nearest.name}`
-          : null,
+      this.heldDrone
+        ? `Dragging ${this.heldDrone.name} — they're vulnerable, release to let go`
+        : this.heldSalvage
+          ? `Dragging ${this.heldSalvage.name} — tow it into the green DEPOSIT ring in the cargo bay, release to drop`
+          : this.nearestDrone
+            ? `Hold click — grab ${this.nearestDrone.name}`
+            : nearest
+              ? `Hold click — drag ${nearest.name}`
+              : null,
     );
 
+    const selfState = this.latestPlayers.find((p) => p.id === this.multiplayer.localId);
+    const amHeld = (selfState?.heldBy ?? null) !== null;
+    if (!amHeld) this.grabbedByName = null;
     const banner = document.querySelector('#stunned-banner');
-    if (banner) banner.classList.toggle('hidden', performance.now() >= this.stunnedUntil);
+    if (banner) {
+      const stunned = performance.now() < this.stunnedUntil;
+      banner.textContent = amHeld
+        ? `🪝 VULNERABLE — grabbed by ${this.grabbedByName ?? 'someone'}`
+        : '💫 STUNNED';
+      banner.classList.toggle('hidden', !stunned && !amHeld);
+    }
     const lookBackDown = locked && this.input.isActionDown('lookBack');
     if (lookBackDown && !this.lookBackWasDown) {
       // Flip around: rotate the drone 180° about its head axis. View,
@@ -769,7 +834,7 @@ export class App {
           : []),
         ...[...this.remoteDrones.entries()].map(([id, drone]) => ({
         id,
-        name: drone.stunned ? `💫 ${drone.name}` : drone.name,
+        name: drone.heldBy !== null ? `🪝 ${drone.name}` : drone.stunned ? `💫 ${drone.name}` : drone.name,
         color: drone.color,
         position: {
           x: drone.model.position.x,
