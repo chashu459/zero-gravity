@@ -92,7 +92,7 @@ function loadPlayerName(): string {
 
 const tmpVecA = new THREE.Vector3();
 const tmpVecB = new THREE.Vector3();
-const paintGeometry = new THREE.CircleGeometry(0.38, 14);
+const paintGeometry = new THREE.CircleGeometry(0.2, 14);
 const paintMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
 export class App {
@@ -134,6 +134,8 @@ export class App {
   private ownColor = 0x9fd8ff;
   private spraying = false;
   private sprayCooldown = 0;
+  private lastSprayPoint: THREE.Vector3 | null = null;
+  private lastSprayNormal: THREE.Vector3 | null = null;
   private fpsEma = 60;
   private worstFrameMs = 0;
   private readonly paintGroup = new THREE.Group();
@@ -264,7 +266,7 @@ export class App {
       if (event.button === 2 && document.pointerLockElement) this.spraying = true;
     });
     window.addEventListener('mouseup', (event) => {
-      if (event.button === 2) this.spraying = false;
+      if (event.button === 2) { this.spraying = false; this.lastSprayPoint = null; }
       // Only a mouse-drag releases on mouseup; F-toggle stays held.
       if (event.button === 0 && (this.heldSalvage || this.heldDrone) && this.heldByMouse) this.releaseHeld();
     });
@@ -273,6 +275,12 @@ export class App {
     window.addEventListener('keydown', (event) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (event.code === 'KeyC' && document.pointerLockElement) {
+        const palette = [0, 0xff5252, 0xffa726, 0xffd54f, 0x66bb6a, 0x26c6da, 0x5c8dff, 0xab7df8, 0xf06292, 0xffffff];
+        const index = palette.indexOf(this.config.paintColor);
+        this.config.paintColor = palette[(index + 1) % palette.length] ?? 0;
+        saveMovementConfig(this.config);
+      }
       if (event.code === 'Enter' && !this.gameHud.chatOpen) {
         event.preventDefault();
         this.gameHud.openChat();
@@ -536,10 +544,34 @@ export class App {
         point.z + bestNormal.z * 0.03,
       ] as [number, number, number],
       normal: [bestNormal.x, bestNormal.y, bestNormal.z] as [number, number, number],
-      color: this.ownColor,
-      scale: 0.7 + Math.random() * 0.7,
+      color: this.config.paintColor || this.ownColor,
+      scale: 0.85 + Math.random() * 0.3,
       rotation: Math.random() * Math.PI * 2,
     };
+    // Fill gaps so fast strokes are continuous lines, not dots.
+    if (
+      this.lastSprayPoint &&
+      this.lastSprayNormal &&
+      this.lastSprayNormal.dot(bestNormal) > 0.9
+    ) {
+      const dist = this.lastSprayPoint.distanceTo(point);
+      const steps = Math.min(12, Math.floor(dist / 0.14));
+      for (let i = 1; i < steps; i++) {
+        const mid = this.lastSprayPoint.clone().lerp(point, i / steps);
+        const fill = {
+          ...mark,
+          position: [
+            mid.x + bestNormal.x * 0.03,
+            mid.y + bestNormal.y * 0.03,
+            mid.z + bestNormal.z * 0.03,
+          ] as [number, number, number],
+        };
+        this.addPaintMark(fill);
+        this.multiplayer.sendPaint(fill);
+      }
+    }
+    this.lastSprayPoint = point.clone();
+    this.lastSprayNormal = bestNormal.clone();
     this.addPaintMark(mark);
     this.multiplayer.sendPaint(mark);
   }
@@ -572,7 +604,7 @@ export class App {
     splat.lookAt(target);
     splat.rotateZ(mark.rotation);
     this.paintGroup.add(splat);
-    if (this.paintGroup.children.length > 800) {
+    if (this.paintGroup.children.length > 2000) {
       const oldest = this.paintGroup.children[0];
       if (oldest) this.paintGroup.remove(oldest);
     }
@@ -868,7 +900,7 @@ export class App {
     // Spray paint while right mouse held.
     this.sprayCooldown -= frameDt;
     if (this.spraying && document.pointerLockElement && this.sprayCooldown <= 0) {
-      this.sprayCooldown = 0.07;
+      this.sprayCooldown = 0.03;
       this.sprayPaint();
     }
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {

@@ -67,6 +67,8 @@ export interface MovementConfig {
   thrustFeedback: number;
   /** How much thrust control a grabbed drone keeps, 0..1 (0 = vulnerable). */
   heldControl: number;
+  /** Spray paint colour; 0 = own drone colour. */
+  paintColor: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -98,6 +100,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   lateralImpulse: 0.12,
   thrustFeedback: 1,
   heldControl: 0,
+  paintColor: 0,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -155,6 +158,7 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.lateralImpulse)) config.lateralImpulse = parsed.lateralImpulse;
     if (isFiniteNumber(parsed.thrustFeedback)) config.thrustFeedback = parsed.thrustFeedback;
     if (isFiniteNumber(parsed.heldControl)) config.heldControl = parsed.heldControl;
+    if (isFiniteNumber(parsed.paintColor)) config.paintColor = parsed.paintColor;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }

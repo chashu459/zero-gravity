@@ -183,7 +183,7 @@ const publicSalvage = () =>
 let nextId = 1;
 const players = new Map();
 const paintMarks = []; // spray-paint splats, capped
-const MAX_PAINT_MARKS = 800; // id -> {id,name,color,position,velocity,orientation,ws}
+const MAX_PAINT_MARKS = 2000; // id -> {id,name,color,position,velocity,orientation,ws}
 
 const publicPlayer = (player) => ({
   id: player.id,
@@ -480,7 +480,7 @@ wss.on('connection', (ws) => {
           const clean = {
             position: mark.position.map(Number),
             normal: mark.normal.map(Number),
-            color: player.color,
+            color: Number.isInteger(mark.color) && mark.color >= 0 && mark.color <= 0xffffff ? mark.color : player.color,
             scale: Math.min(2, Math.max(0.2, Number(mark.scale) || 1)),
             rotation: Number(mark.rotation) || 0,
           };

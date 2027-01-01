@@ -285,6 +285,8 @@ export class DebugPanel {
         <input type="checkbox" id="rear-camera" />
         <span>Rear camera PiP</span>
       </label>
+      <div class="debug-section-title">Spray paint colour (C cycles)</div>
+      <div class="debug-swatches"></div>
       <div class="debug-section-title">Surfaces</div>
       <div class="debug-legend"></div>
       <div class="debug-section-title">Controls — pick a preset, or click a slot to rebind</div>
@@ -334,6 +336,36 @@ export class DebugPanel {
       this.config.maxSpeedUncapped = checkbox.checked;
       this.callbacks.onConfigChange();
     });
+
+    const swatches = container.querySelector('.debug-swatches');
+    if (swatches) {
+      const palette = [0, 0xff5252, 0xffa726, 0xffd54f, 0x66bb6a, 0x26c6da, 0x5c8dff, 0xab7df8, 0xf06292, 0xffffff];
+      for (const color of palette) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.title = color === 0 ? 'Drone colour' : '#' + color.toString(16).padStart(6, '0');
+        button.style.cssText =
+          'width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;margin:2px;' +
+          (color === 0
+            ? 'background:conic-gradient(#ff5252,#ffd54f,#66bb6a,#26c6da,#ab7df8,#ff5252);'
+            : 'background:#' + color.toString(16).padStart(6, '0') + ';');
+        button.addEventListener('click', () => {
+          this.config.paintColor = color;
+          this.callbacks.onConfigChange();
+          button.blur();
+        });
+        swatches.appendChild(button);
+      }
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.title = 'Custom colour';
+      picker.style.cssText = 'width:34px;height:28px;vertical-align:middle;margin-left:6px;cursor:pointer;';
+      picker.addEventListener('input', () => {
+        this.config.paintColor = parseInt(picker.value.slice(1), 16);
+        this.callbacks.onConfigChange();
+      });
+      swatches.appendChild(picker);
+    }
 
     const legend = container.querySelector('.debug-legend');
     if (legend) {
