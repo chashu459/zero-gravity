@@ -46,6 +46,7 @@ interface SliderSpec {
     | 'musicVolume'
     | 'forwardImpulse'
     | 'lateralImpulse'
+    | 'heldControl'
     | 'thrustFeedback';
   label: string;
   min: number;
@@ -206,6 +207,14 @@ const SLIDERS: readonly SliderSpec[] = [
     max: 0.6,
     step: 0.02,
     format: (v) => v.toFixed(2),
+  },
+  {
+    key: 'heldControl',
+    label: 'Control while grabbed (0=vulnerable, 1=ride)',
+    min: 0,
+    max: 1,
+    step: 0.1,
+    format: (v) => v.toFixed(1),
   },
   {
     key: 'thrustFeedback',

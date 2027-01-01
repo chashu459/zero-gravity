@@ -759,7 +759,9 @@ export class App {
     if (banner) {
       const stunned = performance.now() < this.stunnedUntil;
       banner.textContent = amHeld
-        ? `🪝 VULNERABLE — grabbed by ${this.grabbedByName ?? 'someone'}`
+        ? this.config.heldControl >= 0.5
+          ? `🪝 RIDING — grabbed by ${this.grabbedByName ?? 'someone'}`
+          : `🪝 VULNERABLE — grabbed by ${this.grabbedByName ?? 'someone'}`
         : '💫 STUNNED';
       banner.classList.toggle('hidden', !stunned && !amHeld);
     }

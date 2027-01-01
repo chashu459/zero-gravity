@@ -224,6 +224,7 @@ function sanitizeConfig(raw) {
     forwardImpulse: clamp(raw.forwardImpulse, 0, 1.2, d.forwardImpulse),
     lateralImpulse: clamp(raw.lateralImpulse, 0, 0.6, d.lateralImpulse),
     stunDurationScale: clamp(raw.stunDurationScale, 0, 1, d.stunDurationScale),
+    heldControl: clamp(raw.heldControl, 0, 1, d.heldControl),
   };
 }
 
@@ -664,10 +665,22 @@ setInterval(() => {
   for (const player of players.values()) {
     // Intent expires: a paused/hidden client stops thrusting, but its
     // drone keeps drifting under server physics.
-    const intent =
-      now - player.lastInputAt > 600 || now < player.stunnedUntil || player.heldBy !== null
+    let intent =
+      now - player.lastInputAt > 600 || now < player.stunnedUntil
         ? NEUTRAL_INTENT
         : player.intent;
+    if (player.heldBy !== null && intent !== NEUTRAL_INTENT) {
+      // Grabbed: thrust scaled by the victim's heldControl (0 = vulnerable,
+      // 1 = full ride-along). Brake only comes back with most control.
+      const c = player.config.heldControl ?? 0;
+      intent = {
+        forward: intent.forward * c,
+        right: intent.right * c,
+        head: intent.head * c,
+        roll: intent.roll,
+        braking: c >= 0.5 && intent.braking,
+      };
+    }
     const gravityNode = {
       position: {
         x: GRAVITY.position[0],

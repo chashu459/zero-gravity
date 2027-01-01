@@ -65,6 +65,8 @@ export interface MovementConfig {
   lateralImpulse: number;
   /** Camera/HUD/sound thrust feedback intensity, 0..2. */
   thrustFeedback: number;
+  /** How much thrust control a grabbed drone keeps, 0..1 (0 = vulnerable). */
+  heldControl: number;
 }
 
 export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
@@ -95,6 +97,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   forwardImpulse: 0.45,
   lateralImpulse: 0.12,
   thrustFeedback: 1,
+  heldControl: 0,
 };
 
 /** Fixed simulation timestep. Rendering is decoupled from this. */
@@ -151,6 +154,7 @@ export function loadMovementConfig(): MovementConfig {
     if (isFiniteNumber(parsed.forwardImpulse)) config.forwardImpulse = parsed.forwardImpulse;
     if (isFiniteNumber(parsed.lateralImpulse)) config.lateralImpulse = parsed.lateralImpulse;
     if (isFiniteNumber(parsed.thrustFeedback)) config.thrustFeedback = parsed.thrustFeedback;
+    if (isFiniteNumber(parsed.heldControl)) config.heldControl = parsed.heldControl;
   } catch {
     // Corrupt/unavailable storage: defaults are fine.
   }
