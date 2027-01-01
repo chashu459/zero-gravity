@@ -19,7 +19,7 @@ export interface GravityNode {
 }
 
 const SOFTENING = 4; // m², avoids singularity at the centre
-const MAX_ACCELERATION = 14; // m/s² cap, thrust can always escape
+const MAX_ACCELERATION = 14; // m/s² cap
 
 /** Acceleration toward the node at a position, or zero outside the field. */
 export function gravityAcceleration(position: Vec3, node: GravityNode): Vec3 {
@@ -36,4 +36,19 @@ export function gravityAcceleration(position: Vec3, node: GravityNode): Vec3 {
 /** Field strength (m/s²) at a position — for the debug readout. */
 export function gravityStrengthAt(position: Vec3, node: GravityNode): number {
   return length(gravityAcceleration(position, node));
+}
+
+/**
+ * The node pulses: full strength, ramps down, lets go entirely for a few
+ * seconds (the escape window), ramps back up. Phase is derived from epoch
+ * time so server simulation and client visuals agree without syncing.
+ * Cycle 14 s: 9 on, 1 ramp down, 3 off, 1 ramp up.
+ */
+export const GRAVITY_PULSE_CYCLE = 14;
+export function gravityPulseScale(epochSeconds: number): number {
+  const t = ((epochSeconds % GRAVITY_PULSE_CYCLE) + GRAVITY_PULSE_CYCLE) % GRAVITY_PULSE_CYCLE;
+  if (t < 9) return 1;
+  if (t < 10) return 1 - (t - 9);
+  if (t < 13) return 0;
+  return t - 13;
 }

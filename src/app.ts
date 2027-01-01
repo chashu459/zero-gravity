@@ -46,7 +46,7 @@ import {
   MultiplayerClient,
   type RemotePlayerState,
 } from './net/multiplayer';
-import { gravityStrengthAt, type GravityNode } from './physics/gravity';
+import { gravityPulseScale, gravityStrengthAt, type GravityNode } from './physics/gravity';
 import { NEUTRAL_INTENT, stepMovement, thrustKickVector } from './physics/movement';
 import {
   applyMouseLook,
@@ -629,6 +629,7 @@ export class App {
           this.colliders,
           FIXED_TIMESTEP,
           gravityNodes,
+          gravityPulseScale(Date.now() / 1000),
         );
         if (event && (!strongestEvent || event.impactSpeed > strongestEvent.impactSpeed)) {
           strongestEvent = event;
@@ -651,11 +652,21 @@ export class App {
       drone.model.quaternion.slerp(drone.targetOrientation, blend);
     }
 
-    // Gravity node rings counter-rotate.
+    // Gravity node rings counter-rotate; spin + glow track the pulse so
+    // the escape window is readable: bright/fast = pulling, dim/slow = off.
+    const pulse = gravityPulseScale(Date.now() / 1000);
     this.gravityNodeGroup.children.forEach((child, index) => {
       if (child.name === 'gravity-ring') {
-        child.rotation.z += frameDt * (0.4 + index * 0.25) * (index % 2 === 0 ? 1 : -1);
-        child.rotation.y += frameDt * 0.3;
+        const speed = 0.15 + 0.85 * pulse;
+        child.rotation.z += frameDt * (0.4 + index * 0.25) * speed * (index % 2 === 0 ? 1 : -1);
+        child.rotation.y += frameDt * 0.3 * speed;
+      } else if (child instanceof THREE.Mesh) {
+        const material = child.material as THREE.MeshStandardMaterial;
+        if (material.emissiveIntensity !== undefined) {
+          material.emissiveIntensity = 0.25 + 1.5 * pulse;
+        }
+      } else if (child instanceof THREE.PointLight) {
+        child.intensity = 40 + 240 * pulse;
       }
     });
 
@@ -773,7 +784,8 @@ export class App {
       this.lastReadoutTime = now;
       this.debugPanel.updateReadouts(
         this.player,
-        gravityStrengthAt(this.player.position, this.gravityNode()),
+        gravityStrengthAt(this.player.position, this.gravityNode()) *
+          gravityPulseScale(Date.now() / 1000),
       );
     }
   };

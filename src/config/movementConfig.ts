@@ -87,7 +87,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   stunThreshold: 2.5,
   stunDurationScale: 0.18,
   gravityStrength: 90,
-  gravityRadius: 16,
+  gravityRadius: 22.4,
   droneRestitution: 0.85,
   salvageMassScale: 1,
   salvageBounceScale: 1,

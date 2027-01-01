@@ -32,6 +32,7 @@ const require = createRequire(import.meta.url);
 const { buildColliders } = require('../server-dist/world/shipEnvironment.js');
 const { stepMovement, NEUTRAL_INTENT } = require('../server-dist/physics/movement.js');
 const { collideWithDrones } = require('../server-dist/physics/droneCollision.js');
+const { gravityPulseScale } = require('../server-dist/physics/gravity.js');
 const { resolveCollisions, DEFAULT_COLLISION_OPTIONS } = require('../server-dist/physics/colliders.js');
 const { playerBasis, createPlayerState } = require('../server-dist/player/playerState.js');
 const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfig.js');
@@ -154,7 +155,7 @@ function stepSalvage(dt) {
     const dz = gz - z;
     const dist = Math.hypot(dx, dy, dz);
     if (dist < GRAVITY.radius && dist > 1e-6) {
-      const accel = Math.min(GRAVITY.strength / (dist * dist + 4), 14);
+      const accel = Math.min(GRAVITY.strength / (dist * dist + 4), 14) * gravityPulseScale(Date.now() / 1000);
       item.velocity[0] += (dx / dist) * accel * dt;
       item.velocity[1] += (dy / dist) * accel * dt;
       item.velocity[2] += (dz / dist) * accel * dt;
@@ -650,6 +651,7 @@ setInterval(() => {
       COLLIDERS,
       TICK_DT,
       [gravityNode],
+      gravityPulseScale(Date.now() / 1000),
     );
     if (event) {
       send(player, { type: 'collision', surface: event.surface, impactSpeed: event.impactSpeed });

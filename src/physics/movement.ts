@@ -110,6 +110,7 @@ export function stepMovement(
   colliders: readonly Collider[],
   dt: number,
   gravityNodes: readonly GravityNode[] = [],
+  gravityScale = 1,
 ): CollisionEvent | null {
   // 1. Roll about the local backward axis (+Z). Positive roll (Q) tilts the
   //    head axis toward the player's left. Velocity is untouched.
@@ -166,7 +167,7 @@ export function stepMovement(
   // Tracked as its own velocity component so braking can't cancel it.
   let gravityAccel = vec3();
   for (const node of gravityNodes) {
-    gravityAccel = add(gravityAccel, gravityAcceleration(state.position, node));
+    gravityAccel = add(gravityAccel, scale(gravityAcceleration(state.position, node), gravityScale));
   }
   if (length(gravityAccel) > 0) {
     const delta = scale(gravityAccel, dt);
