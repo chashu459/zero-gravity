@@ -93,6 +93,10 @@ export interface RoomSpec {
   size: Vec3;
   openings?: readonly OpeningSpec[];
   wallThickness?: number;
+  /** Faces to not build — for room-to-room shared walls, where the
+   * neighbour already built the wall. Building both puts two coplanar
+   * panels in the same plane, which z-fights/flashes. */
+  omitFaces?: readonly FaceId[];
 }
 
 export interface TunnelSpec {
@@ -267,6 +271,7 @@ export class WorldBuilder {
     }
 
     for (const face of Object.keys(FACE_FRAMES) as FaceId[]) {
+      if (spec.omitFaces?.includes(face)) continue;
       const frame = FACE_FRAMES[face];
       const identity = DIRECTIONS[face];
       const centerCoords: [number, number, number] = [
@@ -353,10 +358,12 @@ export class WorldBuilder {
 
     const halfW = opening.width / 2;
     const halfH = opening.height / 2;
-    addTrim(opening.u - halfW - bar / 2, opening.v, bar, opening.height + 2 * bar);
-    addTrim(opening.u + halfW + bar / 2, opening.v, bar, opening.height + 2 * bar);
-    addTrim(opening.u, opening.v - halfH - bar / 2, opening.width, bar);
-    addTrim(opening.u, opening.v + halfH + bar / 2, opening.width, bar);
+    // Bars butt against each other, never overlap: overlapping trim
+    // volumes share coplanar front faces at the corners, which flashes.
+    addTrim(opening.u - halfW - bar / 2, opening.v, bar, opening.height);
+    addTrim(opening.u + halfW + bar / 2, opening.v, bar, opening.height);
+    addTrim(opening.u, opening.v - halfH - bar / 2, opening.width + 2 * bar, bar);
+    addTrim(opening.u, opening.v + halfH + bar / 2, opening.width + 2 * bar, bar);
 
     // Sign beside the opening, on whichever side has more wall.
     const wallU = sizeCoords[frame.uAxis] ?? 0;

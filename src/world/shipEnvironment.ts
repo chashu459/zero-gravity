@@ -467,7 +467,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(-27.5, -3, 13),
     size: vec3(9, 9, 9),
-    openings: [{ face: 'nz', u: 0, v: 0, width: 4, height: 4 }],
+    omitFaces: ['nz'], // shared wall built by crew junction
   });
   b.box(vec3(-30, -3, 15), vec3(3, 0.7, 1.6), STRUCTURE_COLOR);
   b.box(vec3(-25, -3, 15), vec3(3, 0.7, 1.6), STRUCTURE_COLOR);
@@ -478,7 +478,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(6.5, 30, 3),
     size: vec3(11, 11, 11),
-    openings: [{ face: 'nx', u: 0, v: 0, width: 4, height: 4 }],
+    omitFaces: ['nx'], // shared wall built by observation
   });
   b.box(vec3(6.5, 26.5, 3), vec3(7, 0.6, 2), STRUCTURE_COLOR);
   b.box(vec3(6.5, 33.5, 3), vec3(7, 0.6, 2), STRUCTURE_COLOR);
@@ -490,7 +490,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.room({
     center: vec3(4, -27.5, 6),
     size: vec3(9, 9, 9),
-    openings: [{ face: 'nz', u: 0, v: 0, width: 4, height: 4 }],
+    omitFaces: ['nz'], // shared wall built by storage
   });
   b.box(vec3(1, -30, 8), vec3(2.4, 2.4, 2.4), DARK_STRUCTURE_COLOR);
   b.box(vec3(7, -25, 4), vec3(1.8, 1.8, 1.8), STRUCTURE_COLOR);
