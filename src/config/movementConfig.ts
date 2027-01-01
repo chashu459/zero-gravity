@@ -86,7 +86,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   showRearCamera: true,
   stunThreshold: 2.5,
   stunDurationScale: 0.18,
-  gravityStrength: 90,
+  gravityStrength: 130,
   gravityRadius: 22.4,
   droneRestitution: 0.85,
   salvageMassScale: 1,
@@ -140,7 +140,9 @@ export function loadMovementConfig(): MovementConfig {
     if (typeof parsed.stunThreshold === 'number') config.stunThreshold = parsed.stunThreshold;
     if (typeof parsed.stunDurationScale === 'number')
       config.stunDurationScale = parsed.stunDurationScale;
-    if (isFiniteNumber(parsed.gravityStrength)) config.gravityStrength = parsed.gravityStrength;
+    // 90 was the old default; treat it as unset so the stronger node applies.
+    if (isFiniteNumber(parsed.gravityStrength) && parsed.gravityStrength !== 90)
+      config.gravityStrength = parsed.gravityStrength;
     if (isFiniteNumber(parsed.gravityRadius)) config.gravityRadius = parsed.gravityRadius;
     if (isFiniteNumber(parsed.droneRestitution)) config.droneRestitution = parsed.droneRestitution;
     if (isFiniteNumber(parsed.salvageMassScale)) config.salvageMassScale = parsed.salvageMassScale;
