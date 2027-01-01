@@ -941,28 +941,9 @@ export class App {
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     this.renderer.render(this.scene, this.camera);
 
-    // Rear PiP mirror (swaps to forward view while holding look-back).
+    // Rear PiP removed for now (perf): single render pass.
     const pip = document.querySelector<HTMLElement>('#rear-pip');
-    const showPip = this.config.showRearCamera;
-    if (pip) {
-      pip.classList.toggle('hidden', !showPip);
-      const label = pip.querySelector('#rear-pip-label');
-      if (label) label.textContent = lookingBack ? 'FORWARD' : 'REAR';
-    }
-    if (showPip) {
-      const pipWidth = Math.min(320, window.innerWidth * 0.34);
-      const pipHeight = pipWidth * (9 / 16);
-      const pipX = window.innerWidth - pipWidth - 16;
-      const pipY = 16;
-      syncCameraToPlayer(this.rearCamera, this.player, 90, !lookingBack);
-      this.rearCamera.aspect = pipWidth / pipHeight;
-      this.rearCamera.updateProjectionMatrix();
-      this.renderer.setScissorTest(true);
-      this.renderer.setScissor(pipX, pipY, pipWidth, pipHeight);
-      this.renderer.setViewport(pipX, pipY, pipWidth, pipHeight);
-      this.renderer.render(this.scene, this.rearCamera);
-      this.renderer.setScissorTest(false);
-    }
+    if (pip && !pip.classList.contains('hidden')) pip.classList.add('hidden');
     this.hud.update(this.player, this.config, this.camera.aspect);
     this.hud.updateTrackers(
       this.player,
