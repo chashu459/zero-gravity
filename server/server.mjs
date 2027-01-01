@@ -294,6 +294,12 @@ async function handleAdminApi(req, res, urlPath) {
         total: salvage.length,
         chatLog,
       });
+    case '/admin/api/map':
+      return json(200, {
+        colliders: COLLIDERS,
+        gravity: GRAVITY,
+        deposit: DEPOSIT,
+      });
     case '/admin/api/reset-salvage': {
       salvage = freshSalvage();
       broadcast({ type: 'salvage', salvage: publicSalvage(), collected: 0, total: salvage.length });
