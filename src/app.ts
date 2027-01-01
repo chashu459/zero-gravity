@@ -92,7 +92,7 @@ function loadPlayerName(): string {
 
 const tmpVecA = new THREE.Vector3();
 const tmpVecB = new THREE.Vector3();
-const paintGeometry = new THREE.CircleGeometry(0.2, 14);
+const paintGeometry = new THREE.CircleGeometry(0.13, 14);
 const paintMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
 export class App {
@@ -500,7 +500,7 @@ export class App {
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
     // Ray vs AABB colliders (slab method) — cheap, no mesh raycast.
-    let bestT = 9;
+    let bestT = 5;
     let bestNormal: THREE.Vector3 | null = null;
     for (const collider of this.colliders) {
       if (collider.kind !== 'aabb') continue;
@@ -537,6 +537,12 @@ export class App {
     }
     if (!bestNormal) return;
     const point = origin.addScaledVector(dir, bestT);
+    // Oval splat: stretch along spray direction projected on the wall.
+    const cosAngle = Math.max(0.2, -dir.dot(bestNormal));
+    const stretch = Math.min(3, 1 / cosAngle);
+    const tangent = dir.clone().addScaledVector(bestNormal, -dir.dot(bestNormal));
+    if (tangent.lengthSq() < 1e-6) tangent.set(1, 0, 0);
+    tangent.normalize();
     const mark = {
       position: [
         point.x + bestNormal.x * 0.03,
@@ -547,6 +553,8 @@ export class App {
       color: this.config.paintColor || this.ownColor,
       scale: 0.85 + Math.random() * 0.3,
       rotation: Math.random() * Math.PI * 2,
+      stretch,
+      tangent: [tangent.x, tangent.y, tangent.z] as [number, number, number],
     };
     // Fill gaps so fast strokes are continuous lines, not dots.
     if (
@@ -582,6 +590,8 @@ export class App {
     color: number;
     scale: number;
     rotation: number;
+    stretch?: number;
+    tangent?: [number, number, number];
   }): void {
     let material = paintMaterials.get(mark.color);
     if (!material) {
@@ -596,13 +606,18 @@ export class App {
       paintMaterials.set(mark.color, material);
     }
     const splat = new THREE.Mesh(paintGeometry, material);
-    splat.scale.setScalar(mark.scale);
+    splat.scale.set(mark.scale * (mark.stretch ?? 1), mark.scale, 1);
     splat.position.set(mark.position[0], mark.position[1], mark.position[2]);
-    const target = splat.position.clone().add(
-      new THREE.Vector3(mark.normal[0], mark.normal[1], mark.normal[2]),
-    );
-    splat.lookAt(target);
-    splat.rotateZ(mark.rotation);
+    const normalVec = new THREE.Vector3(mark.normal[0], mark.normal[1], mark.normal[2]);
+    if (mark.tangent && (mark.stretch ?? 1) > 1.05) {
+      const xAxis = new THREE.Vector3(...mark.tangent).normalize();
+      const yAxis = new THREE.Vector3().crossVectors(normalVec, xAxis).normalize();
+      const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, normalVec);
+      splat.quaternion.setFromRotationMatrix(basis);
+    } else {
+      splat.lookAt(splat.position.clone().add(normalVec));
+      splat.rotateZ(mark.rotation);
+    }
     this.paintGroup.add(splat);
     if (this.paintGroup.children.length > 2000) {
       const oldest = this.paintGroup.children[0];

@@ -34,6 +34,8 @@ export interface PaintMark {
   color: number;
   scale: number;
   rotation: number;
+  stretch?: number;
+  tangent?: [number, number, number];
 }
 
 export interface MultiplayerCallbacks {

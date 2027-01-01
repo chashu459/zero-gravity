@@ -483,6 +483,10 @@ wss.on('connection', (ws) => {
             color: Number.isInteger(mark.color) && mark.color >= 0 && mark.color <= 0xffffff ? mark.color : player.color,
             scale: Math.min(2, Math.max(0.2, Number(mark.scale) || 1)),
             rotation: Number(mark.rotation) || 0,
+            stretch: Math.min(3.5, Math.max(1, Number(mark.stretch) || 1)),
+            tangent: Array.isArray(mark.tangent) && mark.tangent.length === 3
+              ? mark.tangent.map(Number)
+              : [1, 0, 0],
           };
           paintMarks.push(clean);
           if (paintMarks.length > MAX_PAINT_MARKS) paintMarks.shift();
