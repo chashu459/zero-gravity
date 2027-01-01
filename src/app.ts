@@ -887,33 +887,57 @@ export class App {
 }
 
 
-/** Glowing deposit ring in the cargo bay: tow salvage in here to bank it. */
+/** Square loading dock in the cargo bay wall: tow salvage into the hole. */
 function createDepositZone(): THREE.Group {
   const group = new THREE.Group();
   const [x = 0, y = 0, z = 0] = worldData.depositZone.position;
   group.position.set(x, y, z);
-  const radius = worldData.depositZone.radius;
-  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x66bb6a });
-  for (const rotation of [
-    [0, 0, 0],
-    [Math.PI / 2, 0, 0],
-    [0, Math.PI / 2, 0],
+  const half = 2.6; // half-width of the square mouth
+  const depth = 2.2;
+  const frameMaterial = new THREE.MeshStandardMaterial({
+    color: 0x37474f,
+    roughness: 0.5,
+    metalness: 0.6,
+  });
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0x66bb6a });
+  const darkMaterial = new THREE.MeshBasicMaterial({ color: 0x0a140c });
+  // Recess: dark interior box (back + inner walls) below the mouth.
+  const back = new THREE.Mesh(new THREE.BoxGeometry(half * 2, 0.2, half * 2), darkMaterial);
+  back.position.y = -depth;
+  group.add(back);
+  for (const [px, pz, w, d] of [
+    [0, -half, half * 2, 0.15],
+    [0, half, half * 2, 0.15],
+    [-half, 0, 0.15, half * 2],
+    [half, 0, 0.15, half * 2],
   ] as const) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.07, 10, 64), ringMaterial);
-    ring.rotation.set(rotation[0], rotation[1], rotation[2]);
-    group.add(ring);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, depth, d), darkMaterial);
+    wall.position.set(px, -depth / 2, pz);
+    group.add(wall);
   }
-  const volume = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 24, 16),
-    new THREE.MeshBasicMaterial({
-      color: 0x66bb6a,
-      transparent: true,
-      opacity: 0.07,
-      depthWrite: false,
-    }),
-  );
-  group.add(volume);
-  const light = new THREE.PointLight(0x66bb6a, 30, 18);
+  // Frame bars around the mouth + green glow strips on the inner edge.
+  for (const [px, pz, w, d] of [
+    [0, -half - 0.35, half * 2 + 1.4, 0.7],
+    [0, half + 0.35, half * 2 + 1.4, 0.7],
+    [-half - 0.35, 0, 0.7, half * 2],
+    [half + 0.35, 0, 0.7, half * 2],
+  ] as const) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), frameMaterial);
+    bar.position.set(px, 0.1, pz);
+    group.add(bar);
+  }
+  for (const [px, pz, w, d] of [
+    [0, -half + 0.06, half * 2, 0.12],
+    [0, half - 0.06, half * 2, 0.12],
+    [-half + 0.06, 0, 0.12, half * 2],
+    [half - 0.06, 0, 0.12, half * 2],
+  ] as const) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), glowMaterial);
+    strip.position.set(px, 0.02, pz);
+    group.add(strip);
+  }
+  const light = new THREE.PointLight(0x66bb6a, 26, 16);
+  light.position.y = 1.2;
   group.add(light);
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -923,13 +947,13 @@ function createDepositZone(): THREE.Group {
     ctx.font = 'bold 54px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#a5d6a7';
-    ctx.fillText('SALVAGE DEPOSIT', 256, 62);
+    ctx.fillText('SALVAGE DOCK', 256, 62);
   }
   const label = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true }),
   );
   label.scale.set(6, 1.1, 1);
-  label.position.y = radius + 0.9;
+  label.position.set(0, 1.6, -half - 1.2);
   group.add(label);
   return group;
 }
