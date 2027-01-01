@@ -308,25 +308,14 @@ export function buildScene(): BuiltScene {
     [-4, 18, 0],
     [4, -18, -4],
     [4, -4, 24],
-    [-4, 2, -32],
     [18, -2, 38],
-    [30, 12, -4],
-    [-18, 18, 0],
-    [20, -4, 52],
     [20, 20, 52],
-    [-10, -4, 16],
   ];
-  lightPositions.forEach(([x, y, z], index) => {
-    const light = new THREE.PointLight(0xfff2e0, 800, 55, 2);
+  for (const [x, y, z] of lightPositions) {
+    const light = new THREE.PointLight(0xfff2e0, 700, 42, 2);
     light.position.set(x * SHIP_SCALE, y * SHIP_SCALE, z * SHIP_SCALE);
-    // Shadows only in the big spaces (point-light shadows are 6 passes).
-    if (index === 0 || index === 7 || index === 11) {
-      light.castShadow = true;
-      light.shadow.mapSize.set(512, 512);
-      light.shadow.bias = -0.004;
-    }
     scene.add(light);
-  });
+  }
 
   // Dust motes: tiny static points that make drift/rotation perceptible
   // even in open space. Concentrated in and around the central chamber.

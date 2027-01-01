@@ -21,6 +21,9 @@ interface Particle {
   b: number;
 }
 
+const tmpColor = new THREE.Color();
+const greyColor = new THREE.Color(0x8a929c);
+
 export class SmokeTrails {
   readonly points: THREE.Points;
   private readonly positions = new Float32Array(MAX_PARTICLES * 3);
@@ -69,7 +72,7 @@ export class SmokeTrails {
     const acc = (this.spawnAccumulator.get(id) ?? 0) + rate * dt;
     const count = Math.floor(acc);
     this.spawnAccumulator.set(id, acc - count);
-    const c = new THREE.Color(color).lerp(new THREE.Color(0x8a929c), 0.45);
+    const c = tmpColor.setHex(color).lerp(greyColor, 0.45);
     for (let n = 0; n < count; n++) {
       const i = this.cursor;
       this.cursor = (this.cursor + 1) % MAX_PARTICLES;

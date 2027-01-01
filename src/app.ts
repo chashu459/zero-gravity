@@ -90,6 +90,11 @@ function loadPlayerName(): string {
   return `Drone-${Math.floor(100 + Math.random() * 900)}`;
 }
 
+const tmpVecA = new THREE.Vector3();
+const tmpVecB = new THREE.Vector3();
+const paintGeometry = new THREE.CircleGeometry(0.38, 14);
+const paintMaterials = new Map<number, THREE.MeshBasicMaterial>();
+
 export class App {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
@@ -145,8 +150,6 @@ export class App {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
 
@@ -483,24 +486,54 @@ export class App {
 
   /** In-view friends get a pulsing ring; out-of-view get the edge arrow. */
   private sprayPaint(): void {
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-    raycaster.far = 9;
-    const hits = raycaster.intersectObjects(this.scene.children, true).filter(
-      (hit) => hit.object !== this.paintGroup && !this.paintGroup.children.includes(hit.object),
-    );
-    const hit = hits[0];
-    if (!hit || !hit.face) return;
-    const normal = hit.face.normal.clone();
-    const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
-    normal.applyMatrix3(normalMatrix).normalize();
+    const origin = this.camera.position.clone();
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    // Ray vs AABB colliders (slab method) — cheap, no mesh raycast.
+    let bestT = 9;
+    let bestNormal: THREE.Vector3 | null = null;
+    for (const collider of this.colliders) {
+      if (collider.kind !== 'aabb') continue;
+      const { min, max } = collider;
+      let tMin = 0;
+      let tMax = bestT;
+      let axis = -1;
+      let sign = 1;
+      let ok = true;
+      const o = [origin.x, origin.y, origin.z];
+      const d = [dir.x, dir.y, dir.z];
+      const lo = [min.x, min.y, min.z];
+      const hi = [max.x, max.y, max.z];
+      for (let a = 0; a < 3; a++) {
+        const oa = o[a] ?? 0;
+        const da = d[a] ?? 0;
+        if (Math.abs(da) < 1e-9) {
+          if (oa < (lo[a] ?? 0) || oa > (hi[a] ?? 0)) { ok = false; break; }
+          continue;
+        }
+        let t1 = ((lo[a] ?? 0) - oa) / da;
+        let t2 = ((hi[a] ?? 0) - oa) / da;
+        let s = -1;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; s = 1; }
+        if (t1 > tMin) { tMin = t1; axis = a; sign = s; }
+        tMax = Math.min(tMax, t2);
+        if (tMin > tMax) { ok = false; break; }
+      }
+      if (ok && axis >= 0 && tMin < bestT && tMin > 0.05) {
+        bestT = tMin;
+        bestNormal = new THREE.Vector3();
+        bestNormal.setComponent(axis, sign);
+      }
+    }
+    if (!bestNormal) return;
+    const point = origin.addScaledVector(dir, bestT);
     const mark = {
       position: [
-        hit.point.x + normal.x * 0.03,
-        hit.point.y + normal.y * 0.03,
-        hit.point.z + normal.z * 0.03,
+        point.x + bestNormal.x * 0.03,
+        point.y + bestNormal.y * 0.03,
+        point.z + bestNormal.z * 0.03,
       ] as [number, number, number],
-      normal: [normal.x, normal.y, normal.z] as [number, number, number],
+      normal: [bestNormal.x, bestNormal.y, bestNormal.z] as [number, number, number],
       color: this.ownColor,
       scale: 0.7 + Math.random() * 0.7,
       rotation: Math.random() * Math.PI * 2,
@@ -516,17 +549,20 @@ export class App {
     scale: number;
     rotation: number;
   }): void {
-    const splat = new THREE.Mesh(
-      new THREE.CircleGeometry(0.38 * mark.scale, 14),
-      new THREE.MeshBasicMaterial({
+    let material = paintMaterials.get(mark.color);
+    if (!material) {
+      material = new THREE.MeshBasicMaterial({
         color: mark.color,
         transparent: true,
         opacity: 0.82,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -2,
-      }),
-    );
+      });
+      paintMaterials.set(mark.color, material);
+    }
+    const splat = new THREE.Mesh(paintGeometry, material);
+    splat.scale.setScalar(mark.scale);
     splat.position.set(mark.position[0], mark.position[1], mark.position[2]);
     const target = splat.position.clone().add(
       new THREE.Vector3(mark.normal[0], mark.normal[1], mark.normal[2]),
@@ -812,22 +848,17 @@ export class App {
     this.updateTractorBeams();
     this.updateDroneHighlights();
     // Smoke trails for every drone, local included.
-    this.smokeTrails.emit(
-      'local',
-      new THREE.Vector3(this.player.position.x, this.player.position.y, this.player.position.z),
-      new THREE.Vector3(this.player.velocity.x, this.player.velocity.y, this.player.velocity.z),
-      0x9fd8ff,
-      frameDt,
-    );
+    tmpVecA.set(this.player.position.x, this.player.position.y, this.player.position.z);
+    tmpVecB.set(this.player.velocity.x, this.player.velocity.y, this.player.velocity.z);
+    this.smokeTrails.emit('local', tmpVecA, tmpVecB, 0x9fd8ff, frameDt);
     for (const [id, drone] of this.remoteDrones) {
       this.smokeTrails.emit(`drone:${id}`, drone.model.position, drone.velocity, drone.color, frameDt);
     }
     this.smokeTrails.update(frameDt, this.camera.position);
     // Headlamp follows the camera (dark rooms).
     this.headlamp.position.copy(this.camera.position);
-    const lookDir = new THREE.Vector3();
-    this.camera.getWorldDirection(lookDir);
-    this.headlamp.target.position.copy(this.camera.position).addScaledVector(lookDir, 12);
+    this.camera.getWorldDirection(tmpVecA);
+    this.headlamp.target.position.copy(this.camera.position).addScaledVector(tmpVecA, 12);
     // Spray paint while right mouse held.
     this.sprayCooldown -= frameDt;
     if (this.spraying && document.pointerLockElement && this.sprayCooldown <= 0) {
