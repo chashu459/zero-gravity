@@ -45,10 +45,11 @@ export class SmokeTrails {
     // Park dead particles far away.
     for (let i = 0; i < MAX_PARTICLES; i++) this.positions[i * 3 + 1] = -9999;
     const material = new THREE.PointsMaterial({
-      size: 0.55,
+      size: 0.85,
+      map: makePuffTexture(),
       vertexColors: true,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.16,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -107,7 +108,7 @@ export class SmokeTrails {
       this.positions[i * 3 + 1] = (this.positions[i * 3 + 1] ?? 0) + p.vy * dt;
       this.positions[i * 3 + 2] = (this.positions[i * 3 + 2] ?? 0) + p.vz * dt;
       const fade = 1 - p.age / LIFE;
-      const dim = fade * fade * 0.55;
+      const dim = fade * fade * 0.5;
       this.colors[i * 3] = p.r * dim;
       this.colors[i * 3 + 1] = p.g * dim;
       this.colors[i * 3 + 2] = p.b * dim;
@@ -118,4 +119,21 @@ export class SmokeTrails {
     if (positionAttr) positionAttr.needsUpdate = true;
     if (colorAttr) colorAttr.needsUpdate = true;
   }
+}
+
+/** Soft round puff sprite (radial gradient), so points aren't squares. */
+function makePuffTexture(): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.85)');
+    gradient.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  return new THREE.CanvasTexture(canvas);
 }
