@@ -607,14 +607,15 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     // Door block A->B: 2x2 hole offset in the shared wall (x=24 plane,
     // cells on A's side are x=23).
     .doorBlock(0, 23, [-6, -4], [60, 62], 'px')
-    // Door block A->C is the bore itself; entry door A side:
-    .doorBlock(2, 58, [19, 22], [-6, -3], 'nz');
+    // Entry bore mouth: omit the auto-wall where it meets the hangar.
+    .doorBlock(2, 54, [19, 22], [-6, -3], 'nz');
   grid.build(b);
   b.sphere(vec3(20, -4, 62), 1.6, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
   b.box(vec3(27, -5, 61), vec3(2, 2, 2), DARK_STRUCTURE_COLOR);
   b.frameGate(vec3(20, 7, 62), 1, 5, DIRECTIONS.py.accent);
   b.pad(vec3(20, 9.85, 62), vec3(5, 0.3, 5), 'boost');
   b.label('GRID WING', vec3(20, -1.2, 65.8), 'pz', DIRECTIONS.pz.accent);
+  b.label('GRID WING →', vec3(20.5, -0.5, 54.4), 'pz', DIRECTIONS.pz.accent, 4);
   b.label('GRID ANNEX', vec3(27, -2.8, 63.8), 'pz', DIRECTIONS.px.accent);
   b.label('GRID LOFT', vec3(20, 9.2, 65.8), 'pz', DIRECTIONS.py.accent);
 
