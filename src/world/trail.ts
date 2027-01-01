@@ -65,7 +65,7 @@ export class SmokeTrails {
   emit(id: string, position: THREE.Vector3, velocity: THREE.Vector3, color: number, dt: number): void {
     const speed = velocity.length();
     if (speed < 0.8) return;
-    const rate = Math.min(60, speed * 5); // particles per second
+    const rate = Math.min(90, speed * 8); // particles per second
     const acc = (this.spawnAccumulator.get(id) ?? 0) + rate * dt;
     const count = Math.floor(acc);
     this.spawnAccumulator.set(id, acc - count);
@@ -81,13 +81,13 @@ export class SmokeTrails {
       p.g = c.g;
       p.b = c.b;
       // Slight spread + inherit a little velocity, mostly left behind.
-      const spread = 0.06;
+      const spread = 0.02;
       this.positions[i * 3] = position.x + (Math.random() - 0.5) * spread;
       this.positions[i * 3 + 1] = position.y + (Math.random() - 0.5) * spread;
       this.positions[i * 3 + 2] = position.z + (Math.random() - 0.5) * spread;
-      p.vx = velocity.x * 0.12 + (Math.random() - 0.5) * 0.25;
-      p.vy = velocity.y * 0.12 + (Math.random() - 0.5) * 0.25;
-      p.vz = velocity.z * 0.12 + (Math.random() - 0.5) * 0.25;
+      p.vx = velocity.x * 0.05 + (Math.random() - 0.5) * 0.08;
+      p.vy = velocity.y * 0.05 + (Math.random() - 0.5) * 0.08;
+      p.vz = velocity.z * 0.05 + (Math.random() - 0.5) * 0.08;
     }
   }
 
