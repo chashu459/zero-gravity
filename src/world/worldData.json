@@ -428,6 +428,90 @@
       ],
       "mass": 1.0,
       "material": "rubber"
+    },
+    {
+      "id": "cavern-crystal",
+      "name": "Cavern crystal",
+      "position": [
+        33.6,
+        30.8,
+        78.4
+      ],
+      "bounds": [
+        [
+          25.2,
+          22.4,
+          70.0
+        ],
+        [
+          42.0,
+          39.2,
+          86.8
+        ]
+      ],
+      "mass": 0.6,
+      "material": "glass",
+      "velocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "vault-core",
+      "name": "Vault core",
+      "position": [
+        8.4,
+        -44.8,
+        -8.4
+      ],
+      "bounds": [
+        [
+          0.0,
+          -53.2,
+          -16.8
+        ],
+        [
+          16.8,
+          -36.4,
+          0.0
+        ]
+      ],
+      "mass": 1.1,
+      "material": "metal",
+      "velocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "dark-bay-cell",
+      "name": "Dark bay cell",
+      "position": [
+        4.2,
+        1.4,
+        58.8
+      ],
+      "bounds": [
+        [
+          -4.2,
+          -7.0,
+          50.4
+        ],
+        [
+          12.6,
+          9.8,
+          67.2
+        ]
+      ],
+      "mass": 1.5,
+      "material": "metal",
+      "velocity": [
+        0,
+        0,
+        0
+      ]
     }
   ],
   "depositZone": {

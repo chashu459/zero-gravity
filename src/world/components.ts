@@ -594,6 +594,10 @@ export class WorldBuilder {
         : new THREE.Mesh(merged, bucket.material);
       // Merged geometry spans the whole world; skip per-object culling.
       object.frustumCulled = false;
+      if (!bucket.lines) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
       this.group.add(object);
     }
   }

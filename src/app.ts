@@ -126,6 +126,11 @@ export class App {
   private lookBackWasDown = false;
   private readonly tractorBeams = new Map<string, THREE.Group>();
   private readonly smokeTrails = new SmokeTrails();
+  private ownColor = 0x9fd8ff;
+  private spraying = false;
+  private sprayCooldown = 0;
+  private readonly paintGroup = new THREE.Group();
+  private readonly headlamp = new THREE.SpotLight(0xfff2e0, 60, 30, 0.7, 0.5, 1.2);
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
@@ -140,6 +145,8 @@ export class App {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
 
@@ -154,6 +161,9 @@ export class App {
     this.scene.add(this.salvageObjects.group);
     this.scene.add(createDepositZone());
     this.scene.add(this.smokeTrails.points);
+    this.scene.add(this.paintGroup);
+    this.scene.add(this.headlamp);
+    this.scene.add(this.headlamp.target);
 
     this.hud = new Hud(this.bindings);
     const gameHudContainer = document.querySelector<HTMLElement>('#game-hud');
@@ -244,7 +254,12 @@ export class App {
         else if (this.nearestSalvage) this.startDrag(this.nearestSalvage, true);
       }
     });
+    window.addEventListener('contextmenu', (event) => event.preventDefault());
+    window.addEventListener('mousedown', (event) => {
+      if (event.button === 2 && document.pointerLockElement) this.spraying = true;
+    });
     window.addEventListener('mouseup', (event) => {
+      if (event.button === 2) this.spraying = false;
       // Only a mouse-drag releases on mouseup; F-toggle stays held.
       if (event.button === 0 && (this.heldSalvage || this.heldDrone) && this.heldByMouse) this.releaseHeld();
     });
@@ -260,9 +275,15 @@ export class App {
     });
 
     this.multiplayer = new MultiplayerClient(loadPlayerName(), {
-      onWelcome: () => {
+      onWelcome: (_id, color) => {
+        this.ownColor = color;
         // Server owns spawn + simulation; send our tuning config.
         this.multiplayer.sendConfig(this.config);
+      },
+      onPaint: (mark) => this.addPaintMark(mark),
+      onPaintMarks: (marks) => {
+        this.paintGroup.clear();
+        for (const mark of marks) this.addPaintMark(mark);
       },
       onPlayers: (players) => this.applyPlayerStates(players),
       onPlayerLeft: (id) => {
@@ -461,6 +482,64 @@ export class App {
   }
 
   /** In-view friends get a pulsing ring; out-of-view get the edge arrow. */
+  private sprayPaint(): void {
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    raycaster.far = 9;
+    const hits = raycaster.intersectObjects(this.scene.children, true).filter(
+      (hit) => hit.object !== this.paintGroup && !this.paintGroup.children.includes(hit.object),
+    );
+    const hit = hits[0];
+    if (!hit || !hit.face) return;
+    const normal = hit.face.normal.clone();
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+    normal.applyMatrix3(normalMatrix).normalize();
+    const mark = {
+      position: [
+        hit.point.x + normal.x * 0.03,
+        hit.point.y + normal.y * 0.03,
+        hit.point.z + normal.z * 0.03,
+      ] as [number, number, number],
+      normal: [normal.x, normal.y, normal.z] as [number, number, number],
+      color: this.ownColor,
+      scale: 0.7 + Math.random() * 0.7,
+      rotation: Math.random() * Math.PI * 2,
+    };
+    this.addPaintMark(mark);
+    this.multiplayer.sendPaint(mark);
+  }
+
+  private addPaintMark(mark: {
+    position: [number, number, number];
+    normal: [number, number, number];
+    color: number;
+    scale: number;
+    rotation: number;
+  }): void {
+    const splat = new THREE.Mesh(
+      new THREE.CircleGeometry(0.38 * mark.scale, 14),
+      new THREE.MeshBasicMaterial({
+        color: mark.color,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    );
+    splat.position.set(mark.position[0], mark.position[1], mark.position[2]);
+    const target = splat.position.clone().add(
+      new THREE.Vector3(mark.normal[0], mark.normal[1], mark.normal[2]),
+    );
+    splat.lookAt(target);
+    splat.rotateZ(mark.rotation);
+    this.paintGroup.add(splat);
+    if (this.paintGroup.children.length > 800) {
+      const oldest = this.paintGroup.children[0];
+      if (oldest) this.paintGroup.remove(oldest);
+    }
+  }
+
   private updateDroneHighlights(): void {
     const aspect = window.innerWidth / window.innerHeight;
     const pulse = 1 + Math.sin(performance.now() / 280) * 0.08;
@@ -744,6 +823,17 @@ export class App {
       this.smokeTrails.emit(`drone:${id}`, drone.model.position, drone.velocity, drone.color, frameDt);
     }
     this.smokeTrails.update(frameDt, this.camera.position);
+    // Headlamp follows the camera (dark rooms).
+    this.headlamp.position.copy(this.camera.position);
+    const lookDir = new THREE.Vector3();
+    this.camera.getWorldDirection(lookDir);
+    this.headlamp.target.position.copy(this.camera.position).addScaledVector(lookDir, 12);
+    // Spray paint while right mouse held.
+    this.sprayCooldown -= frameDt;
+    if (this.spraying && document.pointerLockElement && this.sprayCooldown <= 0) {
+      this.sprayCooldown = 0.07;
+      this.sprayPaint();
+    }
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
       this.heldSalvage = null;
     }

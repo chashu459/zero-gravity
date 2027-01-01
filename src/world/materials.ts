@@ -25,12 +25,12 @@ export interface DirectionIdentity {
 }
 
 export const DIRECTIONS: Record<FaceId, DirectionIdentity> = {
-  px: { face: 'px', label: '+X', symbol: '▲', accent: 0xffa726, wall: 0x8a6a4a },
-  nx: { face: 'nx', label: '−X', symbol: '●', accent: 0x26c6da, wall: 0x4a6a72 },
-  py: { face: 'py', label: '+Y', symbol: '◆', accent: 0xab7df8, wall: 0x655a7d },
-  ny: { face: 'ny', label: '−Y', symbol: '■', accent: 0x66d17a, wall: 0x4f7057 },
-  pz: { face: 'pz', label: '+Z', symbol: '✚', accent: 0xf06292, wall: 0x7d5566 },
-  nz: { face: 'nz', label: '−Z', symbol: '⬢', accent: 0x5c8dff, wall: 0x4d5d85 },
+  px: { face: 'px', label: '+X', symbol: '▲', accent: 0xffa726, wall: 0x7d7468 },
+  nx: { face: 'nx', label: '−X', symbol: '●', accent: 0x26c6da, wall: 0x66757a },
+  py: { face: 'py', label: '+Y', symbol: '◆', accent: 0xab7df8, wall: 0x716a7d },
+  ny: { face: 'ny', label: '−Y', symbol: '■', accent: 0x66d17a, wall: 0x67756a },
+  pz: { face: 'pz', label: '+Z', symbol: '✚', accent: 0xf06292, wall: 0x77666e },
+  nz: { face: 'nz', label: '−Z', symbol: '⬢', accent: 0x5c8dff, wall: 0x646e80 },
 };
 
 /** Neutral structure colour for obstacles/beams. */
@@ -108,9 +108,11 @@ export function panelMaterial(
   faceWidth: number,
   faceHeight: number,
 ): THREE.MeshStandardMaterial {
-  const repeatX = Math.max(1, Math.round(faceWidth / 2));
-  const repeatY = Math.max(1, Math.round(faceHeight / 2));
-  const key = `${color}:${repeatX}x${repeatY}`;
+  // One texture tile per 1 m grid cell, exact (no rounding) so seams
+  // align across merged wall panels that start on integer coordinates.
+  const repeatX = Math.max(0.25, faceWidth);
+  const repeatY = Math.max(0.25, faceHeight);
+  const key = `${color}:${repeatX.toFixed(2)}x${repeatY.toFixed(2)}`;
   const cached = materialCache.get(key);
   if (cached) return cached;
 
@@ -282,8 +284,10 @@ export function surfaceMaterial(
   faceWidth: number,
   faceHeight: number,
 ): THREE.MeshStandardMaterial {
-  const repeatX = Math.max(1, Math.round(faceWidth / 2));
-  const repeatY = Math.max(1, Math.round(faceHeight / 2));
+  // One texture tile per 1 m grid cell, exact (no rounding) so seams
+  // align across merged wall panels that start on integer coordinates.
+  const repeatX = Math.max(0.25, faceWidth);
+  const repeatY = Math.max(0.25, faceHeight);
   const key = `${surface}:${repeatX}x${repeatY}`;
   const cached = surfaceMaterialCache.get(key);
   if (cached) return cached;

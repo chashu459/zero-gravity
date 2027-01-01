@@ -147,22 +147,44 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     .doorBlock(0, -9, [1, 4], [-34, -31], 'px')
     .carve([-8, 1, -22], [-6, 4, -19])
     .carve([-16, -2, -24], [-8, 6, -16])
-    .carve([-13, 1, -28], [-10, 4, -24]);
+    .carve([-13, 1, -28], [-10, 4, -24])
+    // Expansion: cavern above the loft, dark vault below storage,
+    // dark bay beside the hangar, dark machine room behind engineering,
+    // west wing off the spine junction looping to the cargo hold.
+    .carve([18, 10, 50], [21, 14, 53])
+    .carve([12, 14, 44], [28, 26, 60])
+    .carve([2, -26, -5], [5, -22, -2])
+    .carve([0, -34, -8], [8, -26, 0])
+    .carve([0, -8, 32], [12, 4, 44])
+    .doorBlock(0, 12, [-5, -2], [36, 39], 'nx')
+    .carve([14, 8, -16], [22, 16, -8])
+    .doorBlock(2, -8, [16, 19], [10, 13], 'nz')
+    .carve([-6, -5, 15], [0, -2, 18])
+    .carve([-14, -8, 12], [-6, 0, 20])
+    .carve([-12, -2, -16], [-9, 1, 12])
+    // Surface walls: typed faces, texture + response from the wall.
+    .surfaceBlock(2, -8, [-6, -1], [-5, 0], 'nz', 'bouncy')
+    .surfaceBlock(0, 7, [-5, 0], [1, 6], 'px', 'bouncy')
+    .surfaceBlock(2, 7, [-5, 0], [1, 6], 'pz', 'padded')
+    .surfaceBlock(0, -8, [2, 7], [-5, 0], 'nx', 'padded')
+    .surfaceBlock(1, -8, [-7, -4], [-3, 1], 'ny', 'boost')
+    .surfaceBlock(1, 7, [2, 6], [-5, -1], 'py', 'boost')
+    .surfaceBlock(0, 33, [10, 15], [-6, -1], 'px', 'boost')
+    .surfaceBlock(1, -22, [1, 7], [-7, -1], 'ny', 'padded')
+    .surfaceBlock(1, -22, [2, 7], [2, 7], 'ny', 'bouncy')
+    .surfaceBlock(2, 27, [2, 7], [-6, -1], 'pz', 'boost')
+    .surfaceBlock(1, -8, [15, 21], [35, 41], 'ny', 'boost')
+    .surfaceBlock(1, 9, [18, 23], [50, 55], 'py', 'boost')
+    .surfaceBlock(0, -16, [0, 5], [-34, -29], 'nx', 'padded');
   g.build(b);
 
   // ---- Props, pads, labels (free-placed inside the grid) ----
   // Cargo bay: beams along each axis, spheres, pads, crates.
-  b.box(vec3(0, 5, 0), vec3(12, 0.7, 0.7), STRUCTURE_COLOR);
-  b.box(vec3(5, 0, -5), vec3(0.7, 12, 0.7), STRUCTURE_COLOR);
-  b.box(vec3(-5, -5, 0), vec3(0.7, 0.7, 12), STRUCTURE_COLOR);
+  b.box(vec3(0, 5, 0), vec3(16, 0.7, 0.7), STRUCTURE_COLOR);
+  b.box(vec3(5, 0, -5), vec3(0.7, 16, 0.7), STRUCTURE_COLOR);
+  b.box(vec3(-5, -5, 0), vec3(0.7, 0.7, 16), STRUCTURE_COLOR);
   b.sphere(vec3(-4, 3, -4), 1.5, STRUCTURE_COLOR, DIRECTIONS.nz.accent, 'bouncy');
   b.sphere(vec3(4, -3, 4), 1.2, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'padded');
-  b.pad(vec3(-4, -3, -7.85), vec3(5, 5, 0.3), 'bouncy');
-  b.pad(vec3(7.85, -3, 3), vec3(0.3, 5, 5), 'bouncy');
-  b.pad(vec3(-3, 3, 7.85), vec3(5, 5, 0.3), 'padded');
-  b.pad(vec3(-7.85, 4, -3), vec3(0.3, 5, 5), 'padded');
-  b.pad(vec3(-3, -7.85, 3), vec3(4, 0.3, 4), 'boost');
-  b.pad(vec3(4, 7.85, -3), vec3(4, 0.3, 4), 'boost');
   b.box(vec3(6, -6, -6), vec3(3, 3, 3), DARK_STRUCTURE_COLOR);
   b.box(vec3(-6, 6, 6), vec3(2.4, 2.4, 2.4), DARK_STRUCTURE_COLOR);
   b.label('CARGO BAY', vec3(0, 6.5, -7.8), 'nz', DIRECTIONS.nz.accent, 6);
@@ -172,13 +194,11 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.label('ENGINEERING', vec3(18, 15.2, -7.8), 'nz', DIRECTIONS.py.accent);
   b.label('GRAVITY NODE', vec3(21.8, 10, -4), 'px', 0xffd54f, 4);
   b.sphere(vec3(30, 12, -4), 1.8, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
-  b.pad(vec3(33.85, 12, -4), vec3(0.3, 5, 5), 'boost');
   b.label('REACTOR ANNEX', vec3(30, 15.2, -7.8), 'nz', DIRECTIONS.px.accent);
-  b.box(vec3(30, 4, -4), vec3(0.7, 6, 0.7), STRUCTURE_COLOR);
+  b.box(vec3(30, 4, -4), vec3(0.7, 8, 0.7), STRUCTURE_COLOR);
   b.label('COOLANT LOOP', vec3(30, 7.2, -7.8), 'nz', DIRECTIONS.px.accent);
 
   // -X sections.
-  b.pad(vec3(-18, -4, 4), vec3(1.1, 1.1, 1.1), 'padded');
   b.label('CREW', vec3(-18, -1.2, 0.2), 'nz', DIRECTIONS.nx.accent);
   b.box(vec3(-20, -4, 12), vec3(2.6, 0.6, 1.4), STRUCTURE_COLOR);
   b.box(vec3(-16, -4, 12), vec3(2.6, 0.6, 1.4), STRUCTURE_COLOR);
@@ -205,42 +225,49 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
 
   // -Y sections.
   b.sphere(vec3(6, -16, -5), 1.6, STRUCTURE_COLOR, DIRECTIONS.ny.accent, 'padded');
-  b.pad(vec3(4, -21.85, -4), vec3(6, 0.3, 6), 'padded');
   b.label('STORAGE', vec3(4, -15.2, -7.8), 'nz', DIRECTIONS.ny.accent);
   b.box(vec3(2, -20, 5), vec3(2.2, 2.2, 2.2), DARK_STRUCTURE_COLOR);
   b.frameGate(vec3(4, -18, 4), 2, 4, DIRECTIONS.ny.accent);
-  b.pad(vec3(4, -21.85, 4), vec3(5, 0.3, 5), 'bouncy');
   b.label('WORKSHOP', vec3(4, -15.2, 7.8), 'pz', DIRECTIONS.ny.accent);
   b.frameGate(vec3(-10, -18, -4), 2, 3.6, DIRECTIONS.ny.accent);
 
   // +Z sections.
   b.box(vec3(2, -4, 24), vec3(0.7, 7, 0.7), STRUCTURE_COLOR);
   b.sphere(vec3(6, -6, 26), 1.2, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
-  b.pad(vec3(4, -4, 27.85), vec3(5, 5, 0.3), 'boost');
   b.label('SPINE', vec3(4, -1.2, 20.2), 'nz', DIRECTIONS.pz.accent);
   b.box(vec3(16, -4, 16), vec3(0.7, 0.7, 5), STRUCTURE_COLOR);
   b.label('FUEL DEPOT', vec3(16, -1.2, 12.2), 'nz', DIRECTIONS.pz.accent);
   b.sphere(vec3(16, -4, 24), 1.7, STRUCTURE_COLOR, DIRECTIONS.px.accent);
-  b.box(vec3(18, -2, 38), vec3(7, 0.7, 0.7), STRUCTURE_COLOR);
-  b.box(vec3(18, -2, 38), vec3(0.7, 7, 0.7), STRUCTURE_COLOR);
+  b.box(vec3(18, -2, 38), vec3(12, 0.7, 0.7), STRUCTURE_COLOR);
+  b.box(vec3(18, -2, 38), vec3(0.7, 12, 0.7), STRUCTURE_COLOR);
   b.sphere(vec3(15, 1, 41), 1.4, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
-  b.pad(vec3(18, -7.85, 38), vec3(6, 0.3, 6), 'boost');
   b.label('HANGAR', vec3(18, 3.2, 32.2), 'nz', DIRECTIONS.pz.accent, 5);
   b.sphere(vec3(20, -4, 52), 1.4, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
   b.label('GRID WING', vec3(20, -1.2, 55.8), 'pz', DIRECTIONS.pz.accent);
   b.box(vec3(27, -5, 51), vec3(1.8, 1.8, 1.8), DARK_STRUCTURE_COLOR);
   b.label('GRID ANNEX', vec3(27, -2.8, 53.8), 'pz', DIRECTIONS.px.accent);
   b.frameGate(vec3(20, 7, 52), 1, 4.5, DIRECTIONS.py.accent);
-  b.pad(vec3(20, 9.85, 52), vec3(4.5, 0.3, 4.5), 'boost');
   b.label('GRID LOFT', vec3(20, 9.2, 55.8), 'pz', DIRECTIONS.py.accent);
 
   // -Z sections.
   b.frameGate(vec3(-4, 2, -32), 2, 4, DIRECTIONS.nz.accent);
   b.label('DOCKING', vec3(-4, 5.2, -35.8), 'nz', DIRECTIONS.nz.accent);
-  b.pad(vec3(-15.85, 2, -32), vec3(0.3, 4.5, 4.5), 'padded');
   b.label('AIRLOCK', vec3(-12, 5.2, -35.8), 'nz', DIRECTIONS.nx.accent);
   b.box(vec3(-14, 4, -21), vec3(2, 2, 2), DARK_STRUCTURE_COLOR);
   b.label('CARGO HOLD', vec3(-12, 5.2, -23.8), 'nz', DIRECTIONS.nz.accent);
+
+  // Expansion dressing.
+  b.sphere(vec3(20, 20, 52), 2.6, STRUCTURE_COLOR, DIRECTIONS.py.accent, 'bouncy');
+  b.box(vec3(20, 20, 52), vec3(16, 0.8, 0.8), STRUCTURE_COLOR);
+  b.label('CAVERN', vec3(20, 25.2, 44.2), 'nz', DIRECTIONS.py.accent, 6);
+  b.box(vec3(4, -30, -4), vec3(8, 0.7, 0.7), DARK_STRUCTURE_COLOR);
+  b.label('VAULT', vec3(4, -27.2, -7.8), 'nz', DIRECTIONS.ny.accent);
+  b.box(vec3(6, -2, 38), vec3(0.8, 12, 0.8), DARK_STRUCTURE_COLOR);
+  b.label('DARK BAY', vec3(6, 3.2, 32.2), 'nz', DIRECTIONS.pz.accent);
+  b.box(vec3(18, 12, -12), vec3(8, 0.8, 0.8), DARK_STRUCTURE_COLOR);
+  b.label('MACHINE ROOM', vec3(18, 15.2, -15.8), 'nz', DIRECTIONS.nz.accent);
+  b.sphere(vec3(-10, -4, 16), 1.5, STRUCTURE_COLOR, DIRECTIONS.nx.accent, 'bouncy');
+  b.label('WEST WING', vec3(-10, -1.2, 12.2), 'nz', DIRECTIONS.nx.accent);
 
   b.finalize();
   b.group.scale.setScalar(SHIP_SCALE);
@@ -269,7 +296,7 @@ export function buildScene(): BuiltScene {
   const environment = buildShipEnvironment();
   scene.add(environment.group);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.38));
 
   // Kept few on purpose: in a forward renderer every point light is
   // evaluated for every fragment. Ambient fill + unlit accent trim carry
@@ -286,12 +313,20 @@ export function buildScene(): BuiltScene {
     [30, 12, -4],
     [-18, 18, 0],
     [20, -4, 52],
+    [20, 20, 52],
+    [-10, -4, 16],
   ];
-  for (const [x, y, z] of lightPositions) {
-    const light = new THREE.PointLight(0xfff2e0, 650, 60, 2);
+  lightPositions.forEach(([x, y, z], index) => {
+    const light = new THREE.PointLight(0xfff2e0, 800, 55, 2);
     light.position.set(x * SHIP_SCALE, y * SHIP_SCALE, z * SHIP_SCALE);
+    // Shadows only in the big spaces (point-light shadows are 6 passes).
+    if (index === 0 || index === 7 || index === 11) {
+      light.castShadow = true;
+      light.shadow.mapSize.set(512, 512);
+      light.shadow.bias = -0.004;
+    }
     scene.add(light);
-  }
+  });
 
   // Dust motes: tiny static points that make drift/rotation perceptible
   // even in open space. Concentrated in and around the central chamber.

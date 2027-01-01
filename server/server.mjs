@@ -130,6 +130,7 @@ function collectSalvage(item, byName) {
     byName,
     collected: collectedCount(),
     total: salvage.length,
+    paintMarks,
   });
   broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
 }
@@ -180,7 +181,9 @@ const publicSalvage = () =>
 
 // ---------------------------------------------------------------- players
 let nextId = 1;
-const players = new Map(); // id -> {id,name,color,position,velocity,orientation,ws}
+const players = new Map();
+const paintMarks = []; // spray-paint splats, capped
+const MAX_PAINT_MARKS = 800; // id -> {id,name,color,position,velocity,orientation,ws}
 
 const publicPlayer = (player) => ({
   id: player.id,
@@ -393,6 +396,7 @@ wss.on('connection', (ws) => {
     salvage: publicSalvage(),
     collected: collectedCount(),
     total: salvage.length,
+    paintMarks,
   });
   broadcast({ type: 'playerJoined', player: publicPlayer(player) }, id);
   broadcast({
@@ -456,6 +460,27 @@ wss.on('connection', (ws) => {
         if (text) {
           broadcast({ type: 'chat', from: player.name, color: player.color, text });
           logChat(player.name, text);
+        }
+        break;
+      }
+      case 'paint': {
+        const mark = message.mark;
+        if (
+          mark &&
+          Array.isArray(mark.position) && mark.position.length === 3 &&
+          Array.isArray(mark.normal) && mark.normal.length === 3 &&
+          mark.position.every((v) => Number.isFinite(v) && Math.abs(v) < 500)
+        ) {
+          const clean = {
+            position: mark.position.map(Number),
+            normal: mark.normal.map(Number),
+            color: player.color,
+            scale: Math.min(2, Math.max(0.2, Number(mark.scale) || 1)),
+            rotation: Number(mark.rotation) || 0,
+          };
+          paintMarks.push(clean);
+          if (paintMarks.length > MAX_PAINT_MARKS) paintMarks.shift();
+          broadcast({ type: 'paint', mark: clean }, id);
         }
         break;
       }

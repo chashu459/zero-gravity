@@ -49,9 +49,9 @@ export class SmokeTrails {
       map: makePuffTexture(),
       vertexColors: true,
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.38,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       sizeAttenuation: true,
     });
     this.points = new THREE.Points(geometry, material);
@@ -69,7 +69,7 @@ export class SmokeTrails {
     const acc = (this.spawnAccumulator.get(id) ?? 0) + rate * dt;
     const count = Math.floor(acc);
     this.spawnAccumulator.set(id, acc - count);
-    const c = new THREE.Color(color);
+    const c = new THREE.Color(color).lerp(new THREE.Color(0x8a929c), 0.45);
     for (let n = 0; n < count; n++) {
       const i = this.cursor;
       this.cursor = (this.cursor + 1) % MAX_PARTICLES;
@@ -108,7 +108,7 @@ export class SmokeTrails {
       this.positions[i * 3 + 1] = (this.positions[i * 3 + 1] ?? 0) + p.vy * dt;
       this.positions[i * 3 + 2] = (this.positions[i * 3 + 2] ?? 0) + p.vz * dt;
       const fade = 1 - p.age / LIFE;
-      let dim = Math.sqrt(fade) * 0.7;
+      let dim = Math.sqrt(fade) * 0.85;
       if (cameraPosition) {
         // Don't blind the pilot turning into their own trail.
         const dx = (this.positions[i * 3] ?? 0) - cameraPosition.x;

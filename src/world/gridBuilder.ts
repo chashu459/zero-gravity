@@ -14,6 +14,7 @@
 
 import { vec3, type AxisIndex } from '../core/vec3';
 import type { WorldBuilder } from './components';
+import type { SurfaceType } from '../physics/colliders';
 import { DIRECTIONS, type FaceId } from './materials';
 
 export const CELL = 1;
@@ -35,6 +36,8 @@ export class GridBuilder {
   private readonly empty = new Set<CellKey>();
   /** Wall faces to omit, keyed by the empty cell + face. */
   private readonly doorFaces = new Set<string>();
+  /** Typed wall faces: key cell:face -> surface (bouncy/padded/boost). */
+  private readonly surfaceFaces = new Map<string, SurfaceType>();
 
   /** Carve an empty box volume, cell coords [min, max) per axis. */
   carve(min: [number, number, number], max: [number, number, number]): this {
@@ -75,12 +78,37 @@ export class GridBuilder {
     return this.door(cells, face);
   }
 
+  /**
+   * Type a rectangular patch of wall faces as a surface (bouncy /
+   * padded / boost). The wall itself carries the texture + collision
+   * response, facing the given direction — not a pad stuck on it.
+   */
+  surfaceBlock(
+    axis: AxisIndex,
+    planeCoord: number,
+    uRange: [number, number],
+    vRange: [number, number],
+    face: FaceId,
+    surface: Exclude<SurfaceType, 'panel'>,
+  ): this {
+    for (let u = uRange[0]; u < uRange[1]; u++)
+      for (let v = vRange[0]; v < vRange[1]; v++) {
+        const c: [number, number, number] = [0, 0, 0];
+        c[axis] = planeCoord;
+        const others = ([0, 1, 2] as AxisIndex[]).filter((a) => a !== axis);
+        c[others[0] ?? 0] = u;
+        c[others[1] ?? 0] = v;
+        this.surfaceFaces.set(`${key(c[0], c[1], c[2])}:${face}`, surface);
+      }
+    return this;
+  }
+
   /** Generate wall panels + colliders into the world builder.
    * Coplanar adjacent panels merge into rectangles (greedy), so a big
    * flat wall is one panel/collider, not one per cell. */
   build(b: WorldBuilder): void {
     // plane key -> set of "u,v" cells needing a panel
-    const planes = new Map<string, { face: FaceId; axis: AxisIndex; sign: 1 | -1; coord: number; cells: Set<string> }>();
+    const planes = new Map<string, { face: FaceId; axis: AxisIndex; sign: 1 | -1; coord: number; surface: SurfaceType; cells: Set<string> }>();
     for (const cellKey of this.empty) {
       const [x = 0, y = 0, z = 0] = cellKey.split(',').map(Number);
       const coords = [x, y, z];
@@ -92,10 +120,11 @@ export class GridBuilder {
         const others = ([0, 1, 2] as AxisIndex[]).filter((a) => a !== axis);
         const u = coords[others[0] ?? 0] ?? 0;
         const v = coords[others[1] ?? 0] ?? 0;
-        const planeKey = `${axis}:${planeCoord}:${face}`;
+        const surface = this.surfaceFaces.get(`${cellKey}:${face}`) ?? 'panel';
+        const planeKey = `${axis}:${planeCoord}:${face}:${surface}`;
         let plane = planes.get(planeKey);
         if (!plane) {
-          plane = { face, axis, sign, coord: planeCoord, cells: new Set() };
+          plane = { face, axis, sign, coord: planeCoord, surface, cells: new Set() };
           planes.set(planeKey, plane);
         }
         plane.cells.add(`${u},${v}`);
@@ -132,7 +161,7 @@ export class GridBuilder {
           vec3(center[0], center[1], center[2]),
           vec3(size[0], size[1], size[2]),
           DIRECTIONS[plane.face].wall,
-          { edges: false },
+          { edges: false, surface: plane.surface },
         );
       }
     }

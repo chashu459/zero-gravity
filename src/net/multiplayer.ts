@@ -28,6 +28,14 @@ export interface SalvageObjectState {
   heldBy: number | null;
 }
 
+export interface PaintMark {
+  position: [number, number, number];
+  normal: [number, number, number];
+  color: number;
+  scale: number;
+  rotation: number;
+}
+
 export interface MultiplayerCallbacks {
   onWelcome: (id: number, color: number) => void;
   onPlayers: (players: RemotePlayerState[]) => void;
@@ -43,6 +51,8 @@ export interface MultiplayerCallbacks {
   onGrabbed: (byName: string) => void;
   onDropped: (kind: string, name: string) => void;
   onServerOutdated: () => void;
+  onPaint: (mark: PaintMark) => void;
+  onPaintMarks: (marks: PaintMark[]) => void;
 }
 
 export class MultiplayerClient {
@@ -98,8 +108,12 @@ export class MultiplayerClient {
             message['collected'] as number,
             message['total'] as number,
           );
+          this.callbacks.onPaintMarks((message['paintMarks'] as PaintMark[] | undefined) ?? []);
           break;
         }
+        case 'paint':
+          this.callbacks.onPaint(message['mark'] as PaintMark);
+          break;
         case 'playerJoined':
           this.callbacks.onPlayers([message['player'] as RemotePlayerState]);
           break;
@@ -203,6 +217,10 @@ export class MultiplayerClient {
 
   sendChat(text: string): void {
     this.send({ type: 'chat', text });
+  }
+
+  sendPaint(mark: PaintMark): void {
+    this.send({ type: 'paint', mark });
   }
 
   grabStart(objectId: string): void {
