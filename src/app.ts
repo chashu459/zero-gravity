@@ -739,6 +739,10 @@ export class App {
   private readonly frame = (now: number, fromTimer = false): void => {
     if (!fromTimer) requestAnimationFrame(this.frame);
     const frameDt = Math.min((now - this.lastFrameTime) / 1000, 0.1);
+    if (frameDt > 0) {
+      this.fpsEma = this.fpsEma * 0.95 + (1 / frameDt) * 0.05;
+      this.worstFrameMs = Math.max(this.worstFrameMs, frameDt * 1000);
+    }
     this.lastFrameTime = now;
 
     const locked = this.input.isPointerLocked;
