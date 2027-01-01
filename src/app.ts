@@ -62,6 +62,7 @@ import { GameHud } from './ui/gameHud';
 import { Hud } from './ui/hud';
 import { createDroneModel } from './world/droneModel';
 import { SalvageObjects } from './world/salvageObjects';
+import { SmokeTrails } from './world/trail';
 import { buildScene } from './world/shipEnvironment';
 import worldData from './world/worldData.json';
 
@@ -124,6 +125,7 @@ export class App {
   private stunnedUntil = 0;
   private lookBackWasDown = false;
   private readonly tractorBeams = new Map<string, THREE.Group>();
+  private readonly smokeTrails = new SmokeTrails();
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
@@ -151,6 +153,7 @@ export class App {
     this.salvageObjects = new SalvageObjects(worldData.salvage);
     this.scene.add(this.salvageObjects.group);
     this.scene.add(createDepositZone());
+    this.scene.add(this.smokeTrails.points);
 
     this.hud = new Hud(this.bindings);
     const gameHudContainer = document.querySelector<HTMLElement>('#game-hud');
@@ -729,6 +732,18 @@ export class App {
     this.salvageObjects.update(frameDt);
     this.updateTractorBeams();
     this.updateDroneHighlights();
+    // Smoke trails for every drone, local included.
+    this.smokeTrails.emit(
+      'local',
+      new THREE.Vector3(this.player.position.x, this.player.position.y, this.player.position.z),
+      new THREE.Vector3(this.player.velocity.x, this.player.velocity.y, this.player.velocity.z),
+      0x9fd8ff,
+      frameDt,
+    );
+    for (const [id, drone] of this.remoteDrones) {
+      this.smokeTrails.emit(`drone:${id}`, drone.model.position, drone.velocity, drone.color, frameDt);
+    }
+    this.smokeTrails.update(frameDt);
     if (this.heldSalvage && this.salvageObjects.isCollected(this.heldSalvage.id)) {
       this.heldSalvage = null;
     }
