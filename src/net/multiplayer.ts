@@ -41,6 +41,7 @@ export interface MultiplayerCallbacks {
   onStunned: (seconds: number) => void;
   onGrabDenied: (objectId: string) => void;
   onGrabbed: (byName: string) => void;
+  onDropped: (kind: string, name: string) => void;
   onServerOutdated: () => void;
 }
 
@@ -125,6 +126,9 @@ export class MultiplayerClient {
           break;
         case 'grabDenied':
           this.callbacks.onGrabDenied(message['objectId'] as string);
+          break;
+        case 'dropped':
+          this.callbacks.onDropped(String(message.kind ?? ''), String(message.name ?? ''));
           break;
         case 'grabbed':
           this.callbacks.onGrabbed(String(message.byName ?? 'someone'));

@@ -89,6 +89,7 @@ function logChat(from, text, system = false) {
 }
 const DIST_DIR = fileURLToPath(new URL('../dist', import.meta.url));
 const GRAB_RANGE = 5.5;
+const TOW_BREAK_RANGE = 9; // held item/drone drops past this distance
 const PLAYER_COLORS = [
   0xffa726, 0x26c6da, 0xab7df8, 0x66d17a,
   0xf06292, 0x5c8dff, 0xffd54f, 0x4db6ac,
@@ -504,8 +505,12 @@ wss.on('connection', (ws) => {
           victim.state.position.z - player.state.position.z,
         );
         if (dist > GRAB_RANGE) { deny(); break; }
-        // Vulnerable: victim drops any salvage, loses thrust/brake while held.
+        // Vulnerable: victim drops everything held (salvage and any drone
+        // they were dragging — no chains), loses thrust/brake while held.
         for (const item of salvage) if (item.heldBy === victim.id) item.heldBy = null;
+        const chained = players.get(victim.holdingDrone);
+        if (chained && chained.heldBy === victim.id) chained.heldBy = null;
+        victim.holdingDrone = null;
         victim.heldBy = id;
         player.holdingDrone = victim.id;
         send(victim, { type: 'grabbed', byName: player.name });
@@ -773,6 +778,17 @@ setInterval(() => {
       item.heldBy = null;
       continue;
     }
+    const towDist = Math.hypot(
+      item.position[0] - holder.state.position.x,
+      item.position[1] - holder.state.position.y,
+      item.position[2] - holder.state.position.z,
+    );
+    if (towDist > TOW_BREAK_RANGE) {
+      item.heldBy = null;
+      send(holder, { type: 'dropped', kind: 'salvage', name: item.name });
+      broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
+      continue;
+    }
     const basis = playerBasis(holder.state);
     const target = [
       holder.state.position.x + basis.forward.x * 2.6,
@@ -802,6 +818,18 @@ setInterval(() => {
     if (holder.holdingDrone === null) continue;
     const victim = players.get(holder.holdingDrone);
     if (!victim || victim.heldBy !== holder.id) { holder.holdingDrone = null; continue; }
+    const droneDist = Math.hypot(
+      victim.state.position.x - holder.state.position.x,
+      victim.state.position.y - holder.state.position.y,
+      victim.state.position.z - holder.state.position.z,
+    );
+    if (droneDist > TOW_BREAK_RANGE) {
+      victim.heldBy = null;
+      holder.holdingDrone = null;
+      send(holder, { type: 'dropped', kind: 'drone', name: victim.name });
+      send(victim, { type: 'dropped', kind: 'escaped', name: holder.name });
+      continue;
+    }
     const basis = playerBasis(holder.state);
     const target = {
       x: holder.state.position.x + basis.forward.x * 2.6,

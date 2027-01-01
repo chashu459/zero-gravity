@@ -296,6 +296,19 @@ export class App {
       onGrabbed: (byName) => {
         this.grabbedByName = byName;
         this.heldSalvage = null;
+        this.heldDrone = null;
+      },
+      onDropped: (kind, name) => {
+        if (kind === 'salvage') {
+          this.heldSalvage = null;
+          this.gameHud.addChat('Ship', 0xf0a35e, `Tow snapped — dropped ${name}`, true);
+        } else if (kind === 'drone') {
+          this.heldDrone = null;
+          this.gameHud.addChat('Ship', 0xf0a35e, `${name} slipped free`, true);
+        } else if (kind === 'escaped') {
+          this.grabbedByName = null;
+          this.gameHud.addChat('Ship', 0x66bb6a, `You slipped free of ${name}`, true);
+        }
       },
       onStunned: (seconds) => {
         this.stunnedUntil = performance.now() + seconds * 1000;
