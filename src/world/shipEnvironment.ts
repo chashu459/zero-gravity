@@ -189,7 +189,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     .carve([-10, -5, 24], [-7, -2, 43])
     // Maze rooms east + below spine, loops back to hub/fuel depot.
     .carve([24, -8, 12], [32, 0, 20])
-    .doorBlock(0, 19, [-5, -2], [14, 17], 'px')
+    .carve([20, -5, 14], [24, -2, 17])
     .carve([24, -8, 20], [34, 2, 32])
     .doorBlock(2, 19, [26, 29], [-5, -2], 'pz')
     .carve([30, -4, 32], [33, -1, 44])
