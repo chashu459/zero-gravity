@@ -1154,7 +1154,7 @@ export class App {
     );
     // Drift transition: far from everything, a flashing light appears
     // ahead — whichever way you went. Reach it and space changes.
-    if (driftDist > 280 && !this.beaconPos && !this.dead) {
+    if (driftDist > 360 && !this.beaconPos && !this.dead) {
       const vel = new THREE.Vector3(
         this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
       );
@@ -1379,7 +1379,7 @@ export class App {
               },
             ]
           : []),
-        ...(Math.hypot(this.player.position.x, this.player.position.y, this.player.position.z) > 90
+        ...(Math.hypot(this.player.position.x, this.player.position.y, this.player.position.z) > 185
           ? [
               {
                 id: -3,
