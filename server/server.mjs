@@ -531,11 +531,7 @@ wss.on('connection', (ws) => {
                 y: dest[1] - d[1] * 190,
                 z: dest[2] - d[2] * 190,
               };
-          const speed = Math.max(4, Math.hypot(
-            player.state.velocity.x, player.state.velocity.y, player.state.velocity.z,
-          ));
-          player.state.velocity = { x: d[0] * speed, y: d[1] * speed, z: d[2] * speed };
-          player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
+          // Velocity preserved: streaming is invisible, flight is real.
           player.sector = target;
           player.entryDir = d;
           if (target > 0) {

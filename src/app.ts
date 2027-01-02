@@ -1428,6 +1428,23 @@ export class App {
       }
     }
     const sectorOriginNow = this.sectorOrigins[this.sector] ?? sectorOrigin(this.sector);
+    // Open-space cruise: far from any structure the speed cap rises
+    // so inter-sector flight is a drift, not a commute.
+    {
+      const origin = this.sectorOrigins[this.sector] ?? [0, 0, 0];
+      const distToCenter = Math.hypot(
+        this.player.position.x - origin[0],
+        this.player.position.y - origin[1],
+        this.player.position.z - origin[2],
+      );
+      const cruise = distToCenter > 260 ? 60
+        : distToCenter > 140 ? 14 + (distToCenter - 140) / 120 * 46
+        : 14;
+      if (Math.abs(cruise - this.config.maxSpeed) > 2) {
+        this.config.maxSpeed = cruise;
+        if (this.multiplayer.connected) this.multiplayer.sendConfig(this.config);
+      }
+    }
     const driftDist = Math.hypot(
       this.player.position.x - sectorOriginNow[0],
       this.player.position.y - sectorOriginNow[1],
@@ -1535,34 +1552,15 @@ export class App {
           `center (${(this.sectorOrigins[target] ?? [0, 0, 0]).map((v) => v.toFixed(0)).join(', ')})`;
         this.beaconPos = null;
         this.entryDir = dir;
-        const fromSector = this.sector;
+        // No teleport: the sector streams in at its real coordinates
+        // and you fly the gap yourself.
         this.buildSector(target);
         const dest = this.sectorOrigins[target] ?? sectorOrigin(target);
-        // Preserve lateral offset: you enter on your own line, which
-        // may pass through the sector's dark portions, missing center.
-        const hereOrigin = this.sectorOrigins[fromSector] ?? [0, 0, 0];
-        const rel = new THREE.Vector3(
-          this.player.position.x - hereOrigin[0],
-          this.player.position.y - hereOrigin[1],
-          this.player.position.z - hereOrigin[2],
-        );
-        const dirVec3 = new THREE.Vector3(dir[0], dir[1], dir[2]);
-        const lateral = rel.clone().addScaledVector(dirVec3, -rel.dot(dirVec3));
-        if (lateral.length() > 260) lateral.setLength(260);
         const entry: [number, number, number] = [
-          dest[0] - dir[0] * 190 + lateral.x,
-          dest[1] - dir[1] * 190 + lateral.y,
-          dest[2] - dir[2] * 190 + lateral.z,
+          this.player.position.x, this.player.position.y, this.player.position.z,
         ];
         if (this.multiplayer.connected) {
           this.multiplayer.sectorTransition(target, dir, dest, entry);
-          this.player.position = { x: entry[0], y: entry[1], z: entry[2] };
-        } else {
-          this.player.position = { x: entry[0], y: entry[1], z: entry[2] };
-          const speed = Math.max(4, Math.hypot(
-            this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
-          ));
-          this.player.velocity = { x: dir[0] * speed, y: dir[1] * speed, z: dir[2] * speed };
         }
         if (target > 0 && this.sectorCheckpoint) {
           this.spawnName = this.sectorCheckpoint.name;
