@@ -472,7 +472,7 @@ export function buildScene(): BuiltScene {
   scene.add(dust);
 
   // Stars: far shell of points, visible outside (and through the airlock).
-  const starCount = 4200;
+  const starCount = 9000;
   const starPositions = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = rand() * Math.PI * 2;
@@ -511,7 +511,7 @@ export function buildScene(): BuiltScene {
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 2.6, sizeAttenuation: false, vertexColors: true,
+      size: 2.0, sizeAttenuation: false, vertexColors: true,
       map: new THREE.CanvasTexture(starCanvas),
       transparent: true, depthWrite: false, depthTest: true, fog: false,
       blending: THREE.AdditiveBlending,
@@ -521,6 +521,38 @@ export function buildScene(): BuiltScene {
   const sky = new THREE.Group();
   sky.name = 'sky';
   sky.add(stars);
+  // Milky Way: dense faint band along a great circle.
+  const bandCount = 7000;
+  const bandPositions = new Float32Array(bandCount * 3);
+  const bandColors = new Float32Array(bandCount * 3);
+  const bandNormal = new THREE.Vector3(0.42, 0.78, 0.46).normalize();
+  const bandU = new THREE.Vector3(1, 0, 0).cross(bandNormal).normalize();
+  const bandV = bandNormal.clone().cross(bandU).normalize();
+  for (let i = 0; i < bandCount; i++) {
+    const angle = rand() * Math.PI * 2;
+    const spread = (rand() + rand() + rand() - 1.5) / 1.5 * 0.16;
+    const dir = bandU.clone().multiplyScalar(Math.cos(angle))
+      .addScaledVector(bandV, Math.sin(angle))
+      .addScaledVector(bandNormal, spread).normalize();
+    bandPositions[i * 3] = dir.x * 378;
+    bandPositions[i * 3 + 1] = dir.y * 378;
+    bandPositions[i * 3 + 2] = dir.z * 378;
+    const b = 0.05 + rand() * 0.22;
+    bandColors[i * 3] = b * 0.9;
+    bandColors[i * 3 + 1] = b * 0.95;
+    bandColors[i * 3 + 2] = b * 1.1;
+  }
+  const bandGeo = new THREE.BufferGeometry();
+  bandGeo.setAttribute('position', new THREE.BufferAttribute(bandPositions, 3));
+  bandGeo.setAttribute('color', new THREE.BufferAttribute(bandColors, 3));
+  const band = new THREE.Points(bandGeo, new THREE.PointsMaterial({
+    size: 2.4, sizeAttenuation: false, vertexColors: true,
+    map: new THREE.CanvasTexture(starCanvas),
+    transparent: true, depthWrite: false, fog: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  band.frustumCulled = false;
+  sky.add(band);
   const constellationDefs: [number, number][][] = [
     [[0,0],[0.06,0.03],[0.12,0.02],[0.16,-0.04],[0.22,-0.02],[0.28,0.04]],
     [[0,0],[0.05,-0.06],[0.11,-0.05],[0.15,0.02],[0.2,0.01]],
