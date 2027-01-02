@@ -13,11 +13,23 @@ export const TRIAL_CHECKPOINTS: Array<{ name: string; position: [number, number,
   { name: 'Salvage Dock finish', position: [-4.2, -8, 4.2] },
 ];
 
+/** Flyable route through bores/doorways (design coords x1.4), validated vs colliders. */
+const ROUTE_DESIGN: Array<[number, number, number]> = [
+  [14,17,47],[16,16,50],[19.5,16,51.5],[19.5,12,51.5],[20,7,52],[19.5,2,51.5],
+  [17,-4,50],[18.5,-3.5,46],[18.5,-3.5,42],[15,-4,42],[15.5,-3.5,30],[15.5,-3.5,26],
+  [14,-1,24],[13,-3.5,23.5],[10,-3.5,23.5],[4,-4,24],[3,-4,17],[1.5,-3.5,11],
+  [1.5,-3.5,4],[-6,2,-6],[-6,6,-6],[-6,-2,-2],[-2,-2,0],[-11,-2.5,2.5],[-18,-4,4],
+  [-17.5,3,3.5],[-17.5,9,4],[-17.5,13,2.5],[-15,20,2],[-15,17.5,0.5],[-11,17.5,0.5],
+  [-4,15.5,0],[-4,18,0],[-3.5,11,1.5],[-3.5,4,1.5],[-3,-5.7,3],
+];
+/** Route index where each checkpoint sits. */
+const ROUTE_CHECKPOINT_INDEX = [0, 4, 9, 15, 20, 24, 28, 32, 35];
+
 export class TimeTrial {
   readonly group = new THREE.Group();
   private readonly rings: THREE.Mesh[] = [];
-  private pathPoints: THREE.Points | null = null;
-  private pathSegmentOf: number[] = [];
+  private arrows: THREE.InstancedMesh | null = null;
+  private arrowData: Array<{ position: THREE.Vector3; direction: THREE.Vector3; leg: number }> = [];
   /** -1 idle, otherwise index of next checkpoint to hit (1..len-1 while running). */
   nextIndex = -1;
   private startTime = 0;
@@ -49,35 +61,34 @@ export class TimeTrial {
       this.rings.push(ring);
       this.group.add(ring);
     });
-    // Dotted path tracing the rings in order.
-    const positions: number[] = [];
-    for (let i = 0; i < TRIAL_CHECKPOINTS.length - 1; i++) {
-      const from = new THREE.Vector3(...(TRIAL_CHECKPOINTS[i]?.position ?? [0, 0, 0]));
-      const to = new THREE.Vector3(...(TRIAL_CHECKPOINTS[i + 1]?.position ?? [0, 0, 0]));
-      const steps = Math.max(2, Math.floor(from.distanceTo(to) / 1.4));
-      for (let step = 1; step < steps; step++) {
-        const point = from.clone().lerp(to, step / steps);
-        positions.push(point.x, point.y, point.z);
-        this.pathSegmentOf.push(i);
+    // Arrow chevrons along the flyable route.
+    const route = ROUTE_DESIGN.map(
+      (point) => new THREE.Vector3(point[0] * 1.4, point[1] * 1.4, point[2] * 1.4),
+    );
+    for (let i = 0; i < route.length - 1; i++) {
+      const from = route[i] as THREE.Vector3;
+      const to = route[i + 1] as THREE.Vector3;
+      const leg = ROUTE_CHECKPOINT_INDEX.findIndex((index) => index > i) - 1;
+      const length = from.distanceTo(to);
+      const steps = Math.max(1, Math.floor(length / 2.4));
+      for (let step = 0; step < steps; step++) {
+        this.arrowData.push({
+          position: from.clone().lerp(to, (step + 0.5) / steps),
+          direction: to.clone().sub(from).normalize(),
+          leg: Math.max(0, leg),
+        });
       }
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute(
-      'color',
-      new THREE.Float32BufferAttribute(new Array(positions.length).fill(0.4), 3),
-    );
-    this.pathPoints = new THREE.Points(
+    const geometry = new THREE.ConeGeometry(0.32, 0.85, 4);
+    geometry.rotateX(Math.PI / 2);
+    geometry.scale(1, 0.45, 1);
+    this.arrows = new THREE.InstancedMesh(
       geometry,
-      new THREE.PointsMaterial({
-        size: 0.22,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-      }),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }),
+      this.arrowData.length,
     );
-    this.group.add(this.pathPoints);
+    this.arrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.arrows);
   }
 
   get running(): boolean {
@@ -102,22 +113,34 @@ export class TimeTrial {
 
     });
 
-    if (this.pathPoints) {
-      const colors = this.pathPoints.geometry.getAttribute('color');
-      const pulse = 0.75 + 0.45 * Math.sin(now / 160);
-      for (let i = 0; i < this.pathSegmentOf.length; i++) {
-        const segment = this.pathSegmentOf[i] ?? 0;
-        let r = 0.25, g = 0.22, b = 0.1;
-        if (this.running && segment === this.nextIndex - 1) {
-          r = pulse; g = pulse * 0.8; b = pulse * 0.25;
-        } else if (this.running && segment >= this.nextIndex) {
-          r = 0.55; g = 0.45; b = 0.15;
-        }
-        colors.setXYZ(i, r, g, b);
+    if (this.arrows) {
+      this.arrows.visible = this.running;
+      if (this.running) {
+        const matrix = new THREE.Matrix4();
+        const quaternion = new THREE.Quaternion();
+        const forward = new THREE.Vector3(0, 0, 1);
+        const color = new THREE.Color();
+        const flow = (now / 450) % 1;
+        this.arrowData.forEach((arrow, index) => {
+          const current = arrow.leg === this.nextIndex - 1;
+          const future = arrow.leg >= this.nextIndex;
+          const scale = current ? 1.25 : future ? 0.85 : 0.0001;
+          const offset = current ? flow * 0.9 : 0;
+          quaternion.setFromUnitVectors(forward, arrow.direction);
+          matrix.compose(
+            arrow.position.clone().addScaledVector(arrow.direction, offset),
+            quaternion,
+            new THREE.Vector3(scale, scale, scale),
+          );
+          this.arrows?.setMatrixAt(index, matrix);
+          const pulse = 0.8 + 0.4 * Math.sin(now / 160);
+          if (current) color.setRGB(pulse, pulse * 0.8, pulse * 0.25);
+          else color.setRGB(0.45, 0.38, 0.14);
+          this.arrows?.setColorAt(index, color);
+        });
+        this.arrows.instanceMatrix.needsUpdate = true;
+        if (this.arrows.instanceColor) this.arrows.instanceColor.needsUpdate = true;
       }
-      colors.needsUpdate = true;
-      (this.pathPoints.material as THREE.PointsMaterial).opacity = 0.9;
-      this.pathPoints.visible = this.running;
     }
 
     const target = TRIAL_CHECKPOINTS[targetIndex];
