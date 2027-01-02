@@ -243,6 +243,7 @@ export interface DebugPanelCallbacks {
   onSelectPreset: (preset: BindingPresetId) => void;
   onResetControls: () => void;
   onResetSalvage: () => void;
+  onResetSectors: () => void;
 }
 
 export class DebugPanel {
@@ -299,6 +300,7 @@ export class DebugPanel {
         <button type="button" id="debug-reset-defaults">Reset tuning</button>
         <button type="button" id="debug-reset-controls">Reset controls</button>
         <button type="button" id="debug-reset-salvage">Reset salvage</button>
+        <button type="button" id="debug-reset-sectors">Reset sectors</button>
       </div>
       <div class="build-stamp">${BUILD_STAMP}</div>
     `;
@@ -461,6 +463,7 @@ export class DebugPanel {
     wireButton('#debug-reset-defaults', () => this.callbacks.onResetDefaults());
     wireButton('#debug-reset-controls', () => this.callbacks.onResetControls());
     wireButton('#debug-reset-salvage', () => this.callbacks.onResetSalvage());
+    wireButton('#debug-reset-sectors', () => this.callbacks.onResetSectors());
 
     const readouts = container.querySelector('.debug-readouts');
     if (!readouts) throw new Error('Debug readouts missing');

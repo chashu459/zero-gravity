@@ -318,6 +318,22 @@ export class App {
         clearSavedBindings();
       },
       onResetSalvage: () => this.multiplayer.resetSalvage(),
+      onResetSectors: () => {
+        this.sectorExits = {};
+        this.sectorOrigins = { 0: [0, 0, 0] };
+        this.nextSectorId = 1;
+        this.transitionCount = 0;
+        this.lastTransition = 'none';
+        try { localStorage.removeItem('zero-gravity:sector-map'); } catch { /* ignore */ }
+        this.buildSector(0);
+        this.spawnName = null;
+        this.spawnPoint = null;
+        this.gameHud.setSpawn(null);
+        this.player.position = { x: 0, y: 0, z: 0 };
+        this.player.velocity = { x: 0, y: 0, z: 0 };
+        if (this.multiplayer.connected) this.multiplayer.resetPlayer();
+        this.gameHud.addChat('Sectors reset — map cleared, back at the ship.');
+      },
     });
 
     this.collisionSound.setVolume(this.config.soundVolume);
