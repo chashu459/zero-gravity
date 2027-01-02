@@ -511,7 +511,7 @@ export function buildScene(): BuiltScene {
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 5, sizeAttenuation: false, vertexColors: true,
+      size: 2.6, sizeAttenuation: false, vertexColors: true,
       map: new THREE.CanvasTexture(starCanvas),
       transparent: true, depthWrite: false, depthTest: true, fog: false,
       blending: THREE.AdditiveBlending,
@@ -549,7 +549,7 @@ export function buildScene(): BuiltScene {
     sky.add(line);
     const brightGeo = new THREE.BufferGeometry().setFromPoints(points);
     const bright = new THREE.Points(brightGeo, new THREE.PointsMaterial({
-      size: 7, sizeAttenuation: false, color: 0xeaf2ff,
+      size: 4, sizeAttenuation: false, color: 0xeaf2ff,
       map: new THREE.CanvasTexture(starCanvas),
       transparent: true, depthWrite: false, fog: false,
       blending: THREE.AdditiveBlending,
@@ -613,12 +613,12 @@ export function buildScene(): BuiltScene {
   }
   const nebulaTexture = new THREE.CanvasTexture(nebulaCanvas);
   const nebulaDefs: [number, number, number, number][] = [
-    [1.4, 1.5, 300, 0x6a4a9a], [3.8, 1.0, 240, 0x2a6a8a],
-    [5.9, 1.9, 340, 0x9a4a6a], [2.2, 2.6, 220, 0x3a7a6a],
+    [1.4, 1.5, 110, 0x6a4a9a], [3.8, 1.0, 90, 0x2a6a8a],
+    [5.9, 1.9, 130, 0x9a4a6a], [2.2, 2.6, 80, 0x3a7a6a],
   ];
   for (const [theta, phi, size, color] of nebulaDefs) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: nebulaTexture, color, transparent: true, opacity: 0.5,
+      map: nebulaTexture, color, transparent: true, opacity: 0.32,
       depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
     }));
     sprite.position.set(
