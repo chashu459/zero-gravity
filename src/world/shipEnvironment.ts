@@ -417,6 +417,7 @@ export function buildScene(): BuiltScene {
   scene.fog = new THREE.Fog(0x05070c, 350, 1600);
 
   const environment = buildShipEnvironment();
+  environment.group.traverse((obj) => { obj.frustumCulled = false; });
   scene.add(environment.group);
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));

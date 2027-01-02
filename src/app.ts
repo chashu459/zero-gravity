@@ -1176,6 +1176,7 @@ export class App {
     buoy.position.set(data.origin[0], data.origin[1] + 16, data.origin[2]);
     buoy.name = 'sector-buoy';
     group.add(buoy);
+    group.traverse((obj) => { obj.frustumCulled = false; });
     this.sectorGroup = group;
     this.colliders = colliders;
     this.scene.add(group);
