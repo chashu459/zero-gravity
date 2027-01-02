@@ -79,15 +79,17 @@ export class TimeTrial {
         });
       }
     }
-    const geometry = new THREE.ConeGeometry(0.32, 0.85, 4);
+    const geometry = new THREE.ConeGeometry(0.22, 0.6, 4);
     geometry.rotateX(Math.PI / 2);
     geometry.scale(1, 0.45, 1);
     this.arrows = new THREE.InstancedMesh(
       geometry,
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }),
+      new THREE.MeshBasicMaterial({}),
       this.arrowData.length,
     );
     this.arrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Instanced bounds don't cover the route; culling made chevrons vanish.
+    this.arrows.frustumCulled = false;
     this.group.add(this.arrows);
   }
 
@@ -120,12 +122,11 @@ export class TimeTrial {
         const quaternion = new THREE.Quaternion();
         const forward = new THREE.Vector3(0, 0, 1);
         const color = new THREE.Color();
-        const flow = (now / 450) % 1;
         this.arrowData.forEach((arrow, index) => {
           const current = arrow.leg === this.nextIndex - 1;
           const future = arrow.leg >= this.nextIndex;
-          const scale = current ? 1.25 : future ? 0.85 : 0.0001;
-          const offset = current ? flow * 0.9 : 0;
+          const scale = current ? 1.15 : future ? 0.9 : 0.0001;
+          const offset = 0;
           quaternion.setFromUnitVectors(forward, arrow.direction);
           matrix.compose(
             arrow.position.clone().addScaledVector(arrow.direction, offset),
