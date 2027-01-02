@@ -66,6 +66,9 @@ import { SmokeTrails } from './world/trail';
 import { TimeTrial } from './world/timeTrial';
 import { CheckpointSound } from './audio/checkpointSound';
 import { buildScene } from './world/shipEnvironment';
+import { generateSector, sectorOrigin } from './world/sectorGen';
+import { aabbFromCenterSize, type Collider } from './physics/colliders';
+import { vec3 } from './core/vec3';
 import worldData from './world/worldData.json';
 
 interface RemoteDrone {
@@ -102,7 +105,14 @@ export class App {
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly rearCamera: THREE.PerspectiveCamera;
-  private readonly colliders: ReturnType<typeof buildScene>['colliders'];
+  private colliders: Collider[];
+  private readonly baseColliders: Collider[];
+  private sector = 0;
+  private sectorGroup: THREE.Group | null = null;
+  private sectorCheckpoint: { name: string; position: [number, number, number] } | null = null;
+  private entryDir: [number, number, number] = [1, 0, 0];
+  private sectorExits: Record<number, Array<{ dir: [number, number, number]; target: number }>> = {};
+  private nextSectorId = 1;
   private readonly gravityNodeGroup: THREE.Group;
   private readonly checkpointBeacons: Map<string, THREE.Mesh>;
   private nearCheckpoint: { id: string; name: string } | null = null;
@@ -185,7 +195,19 @@ export class App {
 
     const built = buildScene();
     this.scene = built.scene;
-    this.colliders = built.colliders;
+    this.baseColliders = [...built.colliders];
+    try {
+      const saved = localStorage.getItem('zero-gravity:sector-map');
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          exits: Record<number, Array<{ dir: [number, number, number]; target: number }>>;
+          next: number;
+        };
+        this.sectorExits = parsed.exits ?? {};
+        this.nextSectorId = parsed.next ?? 1;
+      }
+    } catch { /* fresh map */ }
+    this.colliders = this.baseColliders;
     this.gravityNodeGroup = built.gravityNodeGroup;
     this.checkpointBeacons = built.checkpointBeacons;
     this.camera = createFirstPersonCamera(this.config.fieldOfView);
@@ -898,6 +920,75 @@ export class App {
     this.debris = [];
   }
 
+  private buildSector(index: number): void {
+    if (this.sectorGroup) this.scene.remove(this.sectorGroup);
+    this.sector = index;
+    if (index === 0) {
+      this.sectorGroup = null;
+      this.sectorCheckpoint = null;
+      this.colliders = this.baseColliders;
+      return;
+    }
+    const data = generateSector(index);
+    const group = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x5a6a7a, roughness: 0.6, metalness: 0.4,
+    });
+    const accentMaterial = new THREE.MeshBasicMaterial({ color: 0xffd54f });
+    const colliders: Collider[] = [...this.baseColliders];
+    for (const box of data.boxes) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(box.size[0], box.size[1], box.size[2]), material,
+      );
+      mesh.position.set(box.center[0], box.center[1], box.center[2]);
+      group.add(mesh);
+      colliders.push(aabbFromCenterSize(
+        vec3(box.center[0], box.center[1], box.center[2]),
+        vec3(box.size[0], box.size[1], box.size[2]),
+      ));
+    }
+    for (const sphere of data.spheres) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(sphere.radius, 20, 14), material,
+      );
+      mesh.position.set(sphere.center[0], sphere.center[1], sphere.center[2]);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(sphere.radius * 1.15, 0.08, 8, 36), accentMaterial,
+      );
+      ring.position.copy(mesh.position);
+      ring.rotation.x = Math.PI / 2.4;
+      group.add(mesh, ring);
+      colliders.push({
+        kind: 'sphere',
+        center: vec3(sphere.center[0], sphere.center[1], sphere.center[2]),
+        radius: sphere.radius,
+        surface: sphere.bouncy ? 'bouncy' : 'panel',
+      });
+    }
+    const light = new THREE.PointLight(0xffe0b2, 1600, 320, 1.5);
+    light.position.set(data.origin[0], data.origin[1] + 30, data.origin[2]);
+    group.add(light);
+    // Sector checkpoint beacon.
+    const beaconMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xbfe3ff }),
+    );
+    beaconMesh.position.set(data.checkpoint[0], data.checkpoint[1], data.checkpoint[2]);
+    const beaconRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.1, 0.07, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0x4fc3f7 }),
+    );
+    beaconRing.position.copy(beaconMesh.position);
+    group.add(beaconMesh, beaconRing);
+    this.sectorCheckpoint = {
+      name: `Sector ${index}`,
+      position: data.checkpoint,
+    };
+    this.sectorGroup = group;
+    this.colliders = colliders;
+    this.scene.add(group);
+  }
+
   private gravityNode(): GravityNode {
     const [x = 0, y = 0, z = 0] = worldData.gravityNode.position;
     return {
@@ -1143,7 +1234,13 @@ export class App {
     this.nearestDrone = nearestDrone ? { id: nearestDrone.id, name: nearestDrone.name } : null;
     if (this.nearestDrone) this.nearestSalvage = null;
     this.nearCheckpoint = null;
-    if (!this.dead) {
+    if (!this.dead && this.sectorCheckpoint) {
+      const [cx, cy, cz] = this.sectorCheckpoint.position;
+      if (Math.hypot(this.player.position.x - cx, this.player.position.y - cy, this.player.position.z - cz) < 4) {
+        this.nearCheckpoint = { id: `sector-${this.sector}`, name: this.sectorCheckpoint.name };
+      }
+    }
+    if (!this.dead && !this.nearCheckpoint) {
       for (const checkpoint of worldData.spawnCheckpoints) {
         const [cx = 0, cy = 0, cz = 0] = checkpoint.position;
         if (Math.hypot(this.player.position.x - cx, this.player.position.y - cy, this.player.position.z - cz) < 3.2) {
@@ -1152,12 +1249,14 @@ export class App {
         }
       }
     }
+    const sectorOriginNow = sectorOrigin(this.sector);
     const driftDist = Math.hypot(
-      this.player.position.x, this.player.position.y, this.player.position.z,
+      this.player.position.x - sectorOriginNow[0],
+      this.player.position.y - sectorOriginNow[1],
+      this.player.position.z - sectorOriginNow[2],
     );
-    // Faint signal: appears at ~290m — roughly 15-20s of drift past
-    // losing sight of the ship (~150m), as a distance not a timer.
-    this.signalVisible = driftDist > 290;
+    // Faint signal: a distant pulsing light at the derelict (sector 0).
+    this.signalVisible = this.sector === 0 && driftDist > 290;
     if (this.signalVisible && !this.faintLight) {
       this.faintLight = new THREE.Group();
       const core = new THREE.Mesh(
@@ -1180,8 +1279,7 @@ export class App {
       const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 450);
       this.faintLight.scale.setScalar(pulse);
     }
-    // Drift transition: far from everything, a flashing light appears
-    // ahead — whichever way you went. Reach it and space changes.
+    // Drift transition: far from the sector, a signal buoy appears ahead.
     if (driftDist > 430 && !this.beaconPos && !this.dead) {
       const vel = new THREE.Vector3(
         this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
@@ -1198,45 +1296,128 @@ export class App {
         this.player.position.x, this.player.position.y, this.player.position.z,
       ).addScaledVector(ahead, 130);
       if (!this.beacon) {
+        // Signal buoy: body, mast, dish, blinking lamp, rings.
         this.beacon = new THREE.Group();
-        const core = new THREE.Mesh(
-          new THREE.SphereGeometry(1.1, 16, 12),
+        const hull = new THREE.MeshStandardMaterial({
+          color: 0x8d99a6, roughness: 0.45, metalness: 0.6,
+        });
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 2.2, 6, 14), hull);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), hull);
+        mast.position.y = 2.6;
+        const dish = new THREE.Mesh(
+          new THREE.ConeGeometry(1.5, 0.8, 20, 1, true), hull,
+        );
+        dish.position.y = 4.2;
+        dish.rotation.x = Math.PI;
+        const lamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 14, 10),
           new THREE.MeshBasicMaterial({ color: 0xffffff }),
         );
+        lamp.name = 'buoy-lamp';
+        lamp.position.y = 1.9;
         const halo = new THREE.Mesh(
-          new THREE.SphereGeometry(3.2, 16, 12),
+          new THREE.SphereGeometry(1.7, 16, 12),
           new THREE.MeshBasicMaterial({
-            color: 0x9fd8ff, transparent: true, opacity: 0.35,
+            color: 0x9fd8ff, transparent: true, opacity: 0.3,
             blending: THREE.AdditiveBlending, depthWrite: false,
           }),
         );
-        const light = new THREE.PointLight(0xbfe3ff, 800, 160, 1.4);
-        this.beacon.add(core, halo, light);
+        halo.name = 'buoy-halo';
+        halo.position.y = 1.9;
+        const ringA = new THREE.Mesh(
+          new THREE.TorusGeometry(2.1, 0.07, 8, 36),
+          new THREE.MeshBasicMaterial({ color: 0xffd54f }),
+        );
+        ringA.rotation.x = Math.PI / 2.3;
+        const ringB = new THREE.Mesh(
+          new THREE.TorusGeometry(2.1, 0.07, 8, 36), hull,
+        );
+        ringB.rotation.set(0.4, Math.PI / 2.2, 0);
+        const light = new THREE.PointLight(0xbfe3ff, 900, 180, 1.4);
+        light.position.y = 1.9;
+        this.beacon.add(body, mast, dish, lamp, halo, ringA, ringB, light);
         this.scene.add(this.beacon);
       }
       this.beacon.position.copy(this.beaconPos);
       this.beacon.visible = true;
     }
     if (this.beacon && this.beaconPos) {
-      const flash = 0.5 + 0.5 * Math.sin(performance.now() / 280);
-      this.beacon.scale.setScalar(0.7 + flash * 0.7);
+      const blink = Math.sin(performance.now() / 260) > 0.2 ? 1 : 0.15;
+      const lamp = this.beacon.getObjectByName('buoy-lamp');
+      const halo = this.beacon.getObjectByName('buoy-halo');
+      if (lamp) lamp.scale.setScalar(blink);
+      if (halo) halo.scale.setScalar(0.6 + blink * 0.7);
+      this.beacon.rotation.y += frameDt * 0.25;
       const distToBeacon = this.beaconPos.distanceTo(new THREE.Vector3(
         this.player.position.x, this.player.position.y, this.player.position.z,
       ));
-      if (distToBeacon < 24) {
-        // Silent swap: no fade, no message. The light was the door.
+      if (distToBeacon < 26) {
+        // Resolve target by angle: a known exit within ~35 degrees
+        // returns there; off-angle branches to a new sector.
+        const vel = new THREE.Vector3(
+          this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
+        );
+        const dirVec = vel.lengthSq() > 0.5 ? vel.normalize() : new THREE.Vector3(1, 0, 0);
+        const dir: [number, number, number] = [dirVec.x, dirVec.y, dirVec.z];
+        const exits = this.sectorExits[this.sector] ?? [];
+        const known = exits.find(
+          (exit) => exit.dir[0] * dir[0] + exit.dir[1] * dir[1] + exit.dir[2] * dir[2] > 0.82,
+        );
+        let target: number;
+        if (known) {
+          target = known.target;
+        } else {
+          target = this.nextSectorId;
+          this.nextSectorId += 1;
+          exits.push({ dir, target });
+          this.sectorExits[this.sector] = exits;
+          const back = this.sectorExits[target] ?? [];
+          back.push({ dir: [-dir[0], -dir[1], -dir[2]], target: this.sector });
+          this.sectorExits[target] = back;
+        }
+        try {
+          localStorage.setItem(
+            'zero-gravity:sector-map',
+            JSON.stringify({ exits: this.sectorExits, next: this.nextSectorId }),
+          );
+        } catch { /* map memory is best-effort */ }
         this.transitionCount += 1;
         this.lastTransition =
-          `#${this.transitionCount} at ${new Date().toLocaleTimeString()} ` +
-          `from (${this.player.position.x.toFixed(0)}, ${this.player.position.y.toFixed(0)}, ${this.player.position.z.toFixed(0)}) ` +
-          `drift ${driftDist.toFixed(0)}m -> sector 2 (${this.multiplayer.connected ? 'online' : 'offline'})`;
+          `#${this.transitionCount} sector ${this.sector} -> ${target} ` +
+          `dir (${dir.map((v) => v.toFixed(2)).join(', ')}) ` +
+          `${known ? 'known exit' : 'new sector'} (${this.multiplayer.connected ? 'online' : 'offline'})`;
         this.beaconPos = null;
         this.beacon.visible = false;
+        this.entryDir = dir;
+        this.buildSector(target);
+        const dest = sectorOrigin(target);
         if (this.multiplayer.connected) {
-          this.multiplayer.sectorTransition();
+          this.multiplayer.sectorTransition(target, dir);
+          // Optimistic local placement; server confirms same spot.
+          this.player.position = {
+            x: dest[0] - dir[0] * 190,
+            y: dest[1] - dir[1] * 190,
+            z: dest[2] - dir[2] * 190,
+          };
         } else {
-          this.player.position = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
-          this.spawnPoint = { ...this.player.position };
+          this.player.position = {
+            x: dest[0] - dir[0] * 190,
+            y: dest[1] - dir[1] * 190,
+            z: dest[2] - dir[2] * 190,
+          };
+          const speed = Math.max(4, Math.hypot(
+            this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
+          ));
+          this.player.velocity = { x: dir[0] * speed, y: dir[1] * speed, z: dir[2] * speed };
+        }
+        if (target > 0 && this.sectorCheckpoint) {
+          this.spawnName = this.sectorCheckpoint.name;
+          this.spawnPoint = {
+            x: this.sectorCheckpoint.position[0],
+            y: this.sectorCheckpoint.position[1],
+            z: this.sectorCheckpoint.position[2],
+          };
+          this.gameHud.setSpawn(this.sectorCheckpoint.name);
         }
       }
     }
@@ -1442,7 +1623,7 @@ export class App {
           gravityPulseScale(Date.now() / 1000),
         this.fpsEma,
         this.worstFrameMs,
-        `sector&nbsp;transitions ${this.transitionCount} &nbsp;beacon ${this.beaconPos ? 'active' : '—'}<br>` +
+        `sector&nbsp;${this.sector} &nbsp;transitions ${this.transitionCount} &nbsp;buoy ${this.beaconPos ? 'active' : '—'} &nbsp;known exits ${(this.sectorExits[this.sector] ?? []).length}<br>` +
           `last&nbsp;&nbsp;${this.lastTransition}`,
       );
       this.worstFrameMs = 0;

@@ -38,6 +38,33 @@ const { playerBasis, createPlayerState } = require('../server-dist/player/player
 const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfig.js');
 
 const COLLIDERS = buildColliders();
+const { generateSector, sectorOrigin } = require('../server-dist/world/sectorGen.js');
+const sectorColliderCache = new Map();
+function collidersForSector(index) {
+  if (!index) return COLLIDERS;
+  if (!sectorColliderCache.has(index)) {
+    const data = generateSector(index);
+    const extra = [];
+    for (const box of data.boxes) {
+      extra.push({
+        kind: 'aabb',
+        min: { x: box.center[0] - box.size[0] / 2, y: box.center[1] - box.size[1] / 2, z: box.center[2] - box.size[2] / 2 },
+        max: { x: box.center[0] + box.size[0] / 2, y: box.center[1] + box.size[1] / 2, z: box.center[2] + box.size[2] / 2 },
+        surface: 'panel',
+      });
+    }
+    for (const sphere of data.spheres) {
+      extra.push({
+        kind: 'sphere',
+        center: { x: sphere.center[0], y: sphere.center[1], z: sphere.center[2] },
+        radius: sphere.radius,
+        surface: sphere.bouncy ? 'bouncy' : 'panel',
+      });
+    }
+    sectorColliderCache.set(index, [...COLLIDERS, ...extra]);
+  }
+  return sectorColliderCache.get(index);
+}
 const SALVAGE_RADIUS = 0.4;
 /** Salvage collides with the same ship geometry as drones. */
 const MATERIAL_RESTITUTION = { metal: 0.45, glass: 0.55, rubber: 0.78, foam: 0.08 };
@@ -481,12 +508,33 @@ wss.on('connection', (ws) => {
       }
       case 'sectorTransition': {
         const pos = player.state.position;
-        if (Math.hypot(pos.x, pos.y, pos.z) > 400 && !player.dead) {
-          player.state.position = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
-          player.state.velocity = { x: 2, y: 0, z: 0 };
+        const current = player.sector ?? 0;
+        const origin = sectorOrigin(current);
+        const dist = Math.hypot(pos.x - origin[0], pos.y - origin[1], pos.z - origin[2]);
+        const target = Math.max(0, Math.min(999, Math.floor(message.target ?? current + 1)));
+        const dir = Array.isArray(message.dir) ? message.dir : [1, 0, 0];
+        const len = Math.hypot(dir[0] ?? 1, dir[1] ?? 0, dir[2] ?? 0) || 1;
+        const d = [(dir[0] ?? 1) / len, (dir[1] ?? 0) / len, (dir[2] ?? 0) / len];
+        if (dist > 400 && !player.dead && target !== current) {
+          const dest = sectorOrigin(target);
+          // Appear in the distance, flying in — not on top of it.
+          player.state.position = {
+            x: dest[0] - d[0] * 190,
+            y: dest[1] - d[1] * 190,
+            z: dest[2] - d[2] * 190,
+          };
+          const speed = Math.max(4, Math.hypot(
+            player.state.velocity.x, player.state.velocity.y, player.state.velocity.z,
+          ));
+          player.state.velocity = { x: d[0] * speed, y: d[1] * speed, z: d[2] * speed };
           player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
-          player.spawnPoint = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
-          player.spawnName = 'Sector 2';
+          player.sector = target;
+          player.entryDir = d;
+          if (target > 0) {
+            const checkpoint = generateSector(target).checkpoint;
+            player.spawnPoint = { x: checkpoint[0], y: checkpoint[1], z: checkpoint[2] };
+            player.spawnName = `Sector ${target}`;
+          }
         }
         break;
       }
@@ -816,7 +864,7 @@ setInterval(() => {
       player.state,
       intent,
       player.config,
-      COLLIDERS,
+      collidersForSector(player.sector ?? 0),
       TICK_DT,
       [gravityNode, ...hallNodes],
       1,

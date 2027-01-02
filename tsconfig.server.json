@@ -17,6 +17,7 @@
     "src/config/movementConfig.ts",
     "src/world/components.ts",
     "src/world/materials.ts",
-    "src/world/shipEnvironment.ts"
+    "src/world/shipEnvironment.ts",
+    "src/world/sectorGen.ts"
   ]
 }
