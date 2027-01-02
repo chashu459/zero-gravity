@@ -1379,8 +1379,9 @@ export class App {
       const speed = Math.hypot(
         this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
       );
-      const target = Math.max(0, Math.min(1, (speed - 14) / 46)) * 20;
-      this.warpFov += (target - this.warpFov) * Math.min(1, frameDt * 2.2);
+      const target = Math.max(0, Math.min(1, (speed - 14) / 46)) * 12;
+      this.warpFov += (target - this.warpFov) * Math.min(1, frameDt * 3.5);
+      if (Math.abs(this.warpFov) < 0.05) this.warpFov = 0;
     }
     // Shooting stars: occasional streaks across the sky shell.
     if (Math.random() < frameDt * 0.12 && this.shootingStars.length < 3) {
