@@ -137,6 +137,8 @@ export class App {
   private readonly checkpointSound = new CheckpointSound();
   private lastTrialIndex = -1;
   private dead = false;
+  private spawnName: string | null = null;
+  private spawnPoint: { x: number; y: number; z: number } | null = null;
   private wreck: THREE.Group | null = null;
   private ownColor = 0x9fd8ff;
   private spraying = false;
@@ -207,7 +209,10 @@ export class App {
         if (this.wreck) this.wreck.visible = false;
         document.querySelector('#death-banner')?.classList.add('hidden');
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
-        else resetPlayerState(this.player);
+        else {
+          resetPlayerState(this.player);
+          if (this.spawnPoint) this.player.position = { ...this.spawnPoint };
+        }
       },
       onResetDefaults: () => {
         Object.assign(this.config, DEFAULT_MOVEMENT_CONFIG);
@@ -248,7 +253,10 @@ export class App {
         if (this.wreck) this.wreck.visible = false;
         document.querySelector('#death-banner')?.classList.add('hidden');
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
-        else resetPlayerState(this.player);
+        else {
+          resetPlayerState(this.player);
+          if (this.spawnPoint) this.player.position = { ...this.spawnPoint };
+        }
       },
       onInteract: () => {
         if (this.heldSalvage || this.heldDrone) this.releaseHeld();
@@ -360,6 +368,11 @@ export class App {
           this.grabbedByName = null;
           this.gameHud.addChat('Ship', 0x66bb6a, `You slipped free of ${name}`, true);
         }
+      },
+      onCheckpointSet: (name) => {
+        this.spawnName = name;
+        this.gameHud.addChat('Ship', 0x4fc3f7, `Spawn checkpoint set: ${name} (R respawns here)`, true);
+        this.checkpointSound.checkpoint(3, this.config.soundMuted ? 0 : this.config.soundVolume);
       },
       onDestroyed: () => {
         this.dead = true;
@@ -1076,6 +1089,17 @@ export class App {
         this.gameHud.addChat('⏱', 0xffd54f, `Time trial finished: ${finished.toFixed(1)}s`, true);
       }
       this.gameHud.setTrial(this.timeTrial.hudText(performance.now()));
+      if (!this.multiplayer.connected && !this.dead) {
+        for (const checkpoint of worldData.spawnCheckpoints) {
+          if (this.spawnName === checkpoint.name) continue;
+          const [cx = 0, cy = 0, cz = 0] = checkpoint.position;
+          if (Math.hypot(this.player.position.x - cx, this.player.position.y - cy, this.player.position.z - cz) < 2.4) {
+            this.spawnName = checkpoint.name;
+            this.spawnPoint = { x: cx, y: cy, z: cz };
+            this.gameHud.addChat('Ship', 0x4fc3f7, `Spawn checkpoint set: ${checkpoint.name} (R respawns here)`, true);
+          }
+        }
+      }
     }
     this.hud.updateTrackers(
       this.player,

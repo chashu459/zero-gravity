@@ -440,6 +440,37 @@ export function buildScene(): BuiltScene {
   gravityNodeGroup.add(nodeLight);
   scene.add(gravityNodeGroup);
 
+  // Spawn checkpoint beacons: white-blue orb + ring.
+  for (const checkpoint of worldData.spawnCheckpoints) {
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.9 }),
+    );
+    beacon.position.set(
+      checkpoint.position[0] ?? 0,
+      checkpoint.position[1] ?? 0,
+      checkpoint.position[2] ?? 0,
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.85, 0.045, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0x4fc3f7 }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    beacon.add(ring);
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 20, 14),
+      new THREE.MeshBasicMaterial({
+        color: 0x4fc3f7,
+        transparent: true,
+        opacity: 0.15,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    beacon.add(halo);
+    scene.add(beacon);
+  }
+
   // Gravity hall balls: colour by strength, cyan = repulsive.
   for (const node of worldData.gravityNodes) {
     const ball = new THREE.Mesh(

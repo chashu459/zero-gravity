@@ -116,6 +116,7 @@ const collectedCount = () => salvage.filter((item) => item.collected).length;
 
 const GRAVITY = worldData.gravityNode;
 const GRAVITY_NODES = worldData.gravityNodes ?? [];
+const SPAWN_CHECKPOINTS = worldData.spawnCheckpoints ?? [];
 const DEPOSIT = worldData.depositZone;
 
 function collectSalvage(item, byName) {
@@ -397,6 +398,8 @@ wss.on('connection', (ws) => {
     stunnedUntil: 0,
     dead: false,
     respawn: null,
+    spawnPoint: null,
+    spawnName: null,
     heldBy: null,
     holdingDrone: null,
     config: { ...DEFAULT_MOVEMENT_CONFIG },
@@ -467,9 +470,11 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'resetPlayer': {
-        player.state.position = player.dead && player.respawn
-          ? { ...player.respawn }
-          : { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 };
+        player.state.position = player.spawnPoint
+          ? { ...player.spawnPoint }
+          : player.dead && player.respawn
+            ? { ...player.respawn }
+            : { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 };
         player.dead = false;
         player.respawn = null;
         player.state.velocity = { x: 0, y: 0, z: 0 };
@@ -787,6 +792,21 @@ setInterval(() => {
         };
         send(player, { type: 'destroyed' });
         broadcast({ type: 'chat', name: '💥', color: 0xe53935, text: `${player.name}'s drone was destroyed` });
+      }
+    }
+  }
+
+  // Spawn checkpoints: touching one sets your respawn point.
+  for (const player of players.values()) {
+    if (player.dead) continue;
+    for (const checkpoint of SPAWN_CHECKPOINTS) {
+      if (player.spawnName === checkpoint.name) continue;
+      const [cx, cy, cz] = checkpoint.position;
+      const pos = player.state.position;
+      if (Math.hypot(pos.x - cx, pos.y - cy, pos.z - cz) < 2.4) {
+        player.spawnPoint = { x: cx, y: cy, z: cz };
+        player.spawnName = checkpoint.name;
+        send(player, { type: 'checkpointSet', name: checkpoint.name });
       }
     }
   }

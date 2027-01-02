@@ -647,5 +647,79 @@
       "strength": -75,
       "color": 65535
     }
+  ],
+  "spawnCheckpoints": [
+    {
+      "id": "cargo",
+      "name": "Cargo Bay",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "junction",
+      "name": "Junction",
+      "position": [
+        47.599999999999994,
+        -5.6,
+        77.0
+      ]
+    },
+    {
+      "id": "dark-bay",
+      "name": "Dark Bay",
+      "position": [
+        8.399999999999999,
+        -5.6,
+        53.199999999999996
+      ]
+    },
+    {
+      "id": "cavern",
+      "name": "Cavern",
+      "position": [
+        19.599999999999998,
+        23.799999999999997,
+        65.8
+      ]
+    },
+    {
+      "id": "west-wing",
+      "name": "West Wing",
+      "position": [
+        -14.0,
+        -5.6,
+        22.4
+      ]
+    },
+    {
+      "id": "gravity-hall",
+      "name": "Gravity Hall",
+      "position": [
+        53.199999999999996,
+        19.599999999999998,
+        58.8
+      ]
+    },
+    {
+      "id": "hangar",
+      "name": "Hangar",
+      "position": [
+        25.2,
+        -2.8,
+        53.199999999999996
+      ]
+    },
+    {
+      "id": "crew",
+      "name": "Crew",
+      "position": [
+        -25.2,
+        -5.6,
+        5.6
+      ]
+    }
   ]
 }

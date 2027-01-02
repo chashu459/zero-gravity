@@ -51,6 +51,7 @@ export interface MultiplayerCallbacks {
   onSalvageCollision: (material: string, surface: string, impactSpeed: number, position: number[]) => void;
   onStunned: (seconds: number) => void;
   onDestroyed: () => void;
+  onCheckpointSet: (name: string) => void;
   onGrabDenied: (objectId: string) => void;
   onGrabbed: (byName: string) => void;
   onDropped: (kind: string, name: string) => void;
@@ -153,6 +154,9 @@ export class MultiplayerClient {
           break;
         case 'stunned':
           this.callbacks.onStunned(message['seconds'] as number);
+          break;
+        case 'checkpointSet':
+          this.callbacks.onCheckpointSet(String(message.name ?? 'checkpoint'));
           break;
         case 'destroyed':
           this.callbacks.onDestroyed();
