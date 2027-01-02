@@ -192,6 +192,7 @@ export class App {
   private faintLight: THREE.Group | null = null;
   private buoyCooldownUntil = 0;
   private prevDriftDist = 0;
+  private transitionArmed = true;
   private shootingStars: { line: THREE.Line; life: number; velocity: THREE.Vector3 }[] = [];
   private debris: Array<{
     mesh: THREE.Mesh;
@@ -1540,7 +1541,8 @@ export class App {
     // in the next one. No spawned object, no message.
     const movingAway = driftDist > this.prevDriftDist;
     this.prevDriftDist = driftDist;
-    if (driftDist > 320 && movingAway && !this.dead) {
+    if (driftDist < 220) this.transitionArmed = true;
+    if (driftDist > 320 && movingAway && this.transitionArmed && !this.dead) {
       {
         // Resolve target by angle: a known exit within ~35 degrees
         // returns there; off-angle branches to a new sector.
@@ -1599,6 +1601,7 @@ export class App {
           );
         } catch { /* map memory is best-effort */ }
         this.transitionCount += 1;
+        this.transitionArmed = false;
         this.lastTransition =
           `transition ${this.transitionCount}: sector ${this.sector} -> ${target} ` +
           `(${known ? 'known exit' : 'new sector'}, ${this.multiplayer.connected ? 'online' : 'offline'}) ` +
