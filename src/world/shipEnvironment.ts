@@ -559,8 +559,8 @@ export function buildScene(): BuiltScene {
   }
   // Distant planets: banded spheres on the sky shell.
   const planetDefs: [number, number, number, number][] = [
-    [0.7, 1.1, 11, 0xc9a06a], [2.6, 2.0, 8, 0x7aa8c9],
-    [4.4, 0.8, 15, 0xa87a9a], [5.5, 2.4, 6, 0x8ac9a8],
+    [0.7, 1.1, 5.5, 0xc9a06a], [2.6, 2.0, 4, 0x7aa8c9],
+    [4.4, 0.8, 7.5, 0xa87a9a], [5.5, 2.4, 3, 0x8ac9a8],
   ];
   for (const [theta, phi, radius, color] of planetDefs) {
     const planet = new THREE.Mesh(
@@ -581,7 +581,7 @@ export function buildScene(): BuiltScene {
     shade.position.copy(planet.position).multiplyScalar(0.995);
     shade.position.x += radius * 0.55;
     sky.add(planet, shade);
-    if (radius > 13) {
+    if (radius > 6.5) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(radius * 1.4, radius * 2.1, 48),
         new THREE.MeshBasicMaterial({
