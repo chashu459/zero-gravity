@@ -746,3 +746,5 @@ kbd {
 }
 
 
+
+#trial { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); color: #bfefff; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }

@@ -63,6 +63,7 @@ import { Hud } from './ui/hud';
 import { createDroneModel } from './world/droneModel';
 import { SalvageObjects } from './world/salvageObjects';
 import { SmokeTrails } from './world/trail';
+import { TimeTrial } from './world/timeTrial';
 import { buildScene } from './world/shipEnvironment';
 import worldData from './world/worldData.json';
 
@@ -92,7 +93,7 @@ function loadPlayerName(): string {
 
 const tmpVecA = new THREE.Vector3();
 const tmpVecB = new THREE.Vector3();
-const paintGeometry = new THREE.CircleGeometry(0.13, 14);
+const paintGeometry = new THREE.CircleGeometry(0.08, 12);
 const paintMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
 export class App {
@@ -131,6 +132,7 @@ export class App {
   private lookBackWasDown = false;
   private readonly tractorBeams = new Map<string, THREE.Group>();
   private readonly smokeTrails = new SmokeTrails();
+  private readonly timeTrial = new TimeTrial();
   private ownColor = 0x9fd8ff;
   private spraying = false;
   private sprayCooldown = 0;
@@ -168,6 +170,7 @@ export class App {
     this.scene.add(this.salvageObjects.group);
     this.scene.add(createDepositZone());
     this.scene.add(this.smokeTrails.points);
+    this.scene.add(this.timeTrial.group);
     this.scene.add(this.paintGroup);
     this.scene.add(this.headlamp);
     this.scene.add(this.headlamp.target);
@@ -500,7 +503,7 @@ export class App {
     const dir = new THREE.Vector3();
     this.camera.getWorldDirection(dir);
     // Ray vs AABB colliders (slab method) — cheap, no mesh raycast.
-    let bestT = 5;
+    let bestT = 3.5;
     let bestNormal: THREE.Vector3 | null = null;
     for (const collider of this.colliders) {
       if (collider.kind !== 'aabb') continue;
@@ -998,6 +1001,17 @@ export class App {
     const pip = document.querySelector<HTMLElement>('#rear-pip');
     if (pip && !pip.classList.contains('hidden')) pip.classList.add('hidden');
     this.hud.update(this.player, this.config, this.camera.aspect);
+    {
+      const finished = this.timeTrial.update(
+        new THREE.Vector3(this.player.position.x, this.player.position.y, this.player.position.z),
+        performance.now(),
+      );
+      if (finished !== null) {
+        this.multiplayer.sendTrialFinish(finished);
+        this.gameHud.addChat('⏱', 0xffd54f, `Time trial finished: ${finished.toFixed(1)}s`, true);
+      }
+      this.gameHud.setTrial(this.timeTrial.hudText(performance.now()));
+    }
     this.hud.updateTrackers(
       this.player,
       this.config,

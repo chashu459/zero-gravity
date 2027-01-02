@@ -182,7 +182,8 @@ const publicSalvage = () =>
 // ---------------------------------------------------------------- players
 let nextId = 1;
 const players = new Map();
-const paintMarks = []; // spray-paint splats, capped
+const paintMarks = [];
+const trialBests = new Map(); // spray-paint splats, capped
 const MAX_PAINT_MARKS = 2000; // id -> {id,name,color,position,velocity,orientation,ws}
 
 const publicPlayer = (player) => ({
@@ -466,6 +467,19 @@ wss.on('connection', (ws) => {
         if (text) {
           broadcast({ type: 'chat', from: player.name, color: player.color, text });
           logChat(player.name, text);
+        }
+        break;
+      }
+      case 'trialFinish': {
+        const seconds = Number(message.seconds);
+        if (Number.isFinite(seconds) && seconds > 5 && seconds < 3600) {
+          const best = trialBests.get(player.name);
+          const isBest = best === undefined || seconds < best;
+          if (isBest) trialBests.set(player.name, seconds);
+          broadcast({
+            type: 'chat', name: '⏱', color: 0xffd54f,
+            text: `${player.name} finished the time trial in ${seconds.toFixed(1)}s${isBest ? ' — session best!' : ''}`,
+          });
         }
         break;
       }

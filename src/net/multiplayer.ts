@@ -221,6 +221,10 @@ export class MultiplayerClient {
     this.send({ type: 'chat', text });
   }
 
+  sendTrialFinish(seconds: number): void {
+    this.send({ type: 'trialFinish', seconds });
+  }
+
   sendPaint(mark: PaintMark): void {
     this.send({ type: 'paint', mark });
   }

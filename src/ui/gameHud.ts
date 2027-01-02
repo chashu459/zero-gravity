@@ -18,6 +18,7 @@ const colorCss = (color: number): string =>
 
 export class GameHud {
   private readonly objectiveEl: HTMLDivElement;
+  private readonly trialEl: HTMLDivElement;
   private readonly playersEl: HTMLDivElement;
   private readonly chatLogEl: HTMLDivElement;
   private readonly chatInputEl: HTMLInputElement;
@@ -31,6 +32,7 @@ export class GameHud {
   ) {
     container.innerHTML = `
       <div id="objective"></div>
+      <div id="trial"></div>
       <div id="player-list"></div>
       <div id="interact-prompt" class="hidden"></div>
       <div id="chat-panel">
@@ -41,6 +43,7 @@ export class GameHud {
       </div>
     `;
     this.objectiveEl = container.querySelector('#objective') as HTMLDivElement;
+    this.trialEl = container.querySelector('#trial') as HTMLDivElement;
     this.playersEl = container.querySelector('#player-list') as HTMLDivElement;
     this.chatLogEl = container.querySelector('#chat-log') as HTMLDivElement;
     this.chatInputEl = container.querySelector('#chat-input') as HTMLInputElement;
@@ -124,6 +127,10 @@ export class GameHud {
     this.chatOpen = false;
     this.chatInputEl.blur();
     this.callbacks.onChatOpenChange(false);
+  }
+
+  setTrial(text: string): void {
+    if (this.trialEl.textContent !== text) this.trialEl.textContent = text;
   }
 }
 
