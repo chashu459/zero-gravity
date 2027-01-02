@@ -1186,7 +1186,6 @@ export class App {
       }
       this.beacon.position.copy(this.beaconPos);
       this.beacon.visible = true;
-      this.gameHud.addChat('Ship', 0x9fd8ff, 'A light is flashing in the distance…', true);
     }
     if (this.beacon && this.beaconPos) {
       const flash = 0.5 + 0.5 * Math.sin(performance.now() / 280);
@@ -1194,31 +1193,15 @@ export class App {
       const distToBeacon = this.beaconPos.distanceTo(new THREE.Vector3(
         this.player.position.x, this.player.position.y, this.player.position.z,
       ));
-      if (distToBeacon < 24 && this.transitionStarted === 0) {
-        this.transitionStarted = performance.now();
-        let overlay = document.querySelector('#transition-overlay') as HTMLDivElement | null;
-        if (!overlay) {
-          overlay = document.createElement('div');
-          overlay.id = 'transition-overlay';
-          document.body.appendChild(overlay);
-        }
-        overlay.style.opacity = '1';
-      }
-      if (this.transitionStarted > 0 && performance.now() - this.transitionStarted > 950) {
-        this.transitionStarted = 0;
+      if (distToBeacon < 24) {
+        // Silent swap: no fade, no message. The light was the door.
         this.beaconPos = null;
         this.beacon.visible = false;
-        const overlay = document.querySelector('#transition-overlay') as HTMLDivElement | null;
-        if (overlay) overlay.style.opacity = '0';
         if (this.multiplayer.connected) {
           this.multiplayer.sectorTransition();
         } else {
           this.player.position = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
-          this.player.velocity = { x: 2, y: 0, z: 0 };
-          this.spawnName = 'Sector 2';
           this.spawnPoint = { ...this.player.position };
-          this.gameHud.setSpawn('Sector 2');
-          this.gameHud.addChat('Ship', 0x9fd8ff, 'The ship is gone. Somewhere else now.', true);
         }
       }
     }
@@ -1383,7 +1366,7 @@ export class App {
           ? [
               {
                 id: -4,
-                name: '✦ flashing light',
+                name: '✦',
                 color: 0xffffff,
                 position: { x: this.beaconPos.x, y: this.beaconPos.y, z: this.beaconPos.z },
               },

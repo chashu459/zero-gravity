@@ -487,8 +487,6 @@ wss.on('connection', (ws) => {
           player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
           player.spawnPoint = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
           player.spawnName = 'Sector 2';
-          send(player, { type: 'checkpointSet', name: 'Sector 2' });
-          broadcast({ type: 'chat', from: 'Ship', color: 0x9fd8ff, text: `${player.name} drifted into a new sector`, system: true });
         }
         break;
       }
