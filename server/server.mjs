@@ -115,6 +115,7 @@ let salvage = freshSalvage();
 const collectedCount = () => salvage.filter((item) => item.collected).length;
 
 const GRAVITY = worldData.gravityNode;
+const GRAVITY_NODES = worldData.gravityNodes ?? [];
 const DEPOSIT = worldData.depositZone;
 
 function collectSalvage(item, byName) {
@@ -151,16 +152,23 @@ function stepSalvage(dt) {
     if (item.collected || item.heldBy !== null) continue;
     if (checkDeposit(item)) continue; // thrown into the deposit ring
     const [x, y, z] = item.position;
-    const [gx, gy, gz] = GRAVITY.position;
-    const dx = gx - x;
-    const dy = gy - y;
-    const dz = gz - z;
-    const dist = Math.hypot(dx, dy, dz);
-    if (dist < GRAVITY.radius && dist > 1e-6) {
-      const accel = Math.min(GRAVITY.strength / (dist * dist + 4), 14) * gravityPulseScale(Date.now() / 1000);
-      item.velocity[0] += (dx / dist) * accel * dt;
-      item.velocity[1] += (dy / dist) * accel * dt;
-      item.velocity[2] += (dz / dist) * accel * dt;
+    const nodes = [
+      { position: GRAVITY.position, strength: GRAVITY.strength * gravityPulseScale(Date.now() / 1000), radius: GRAVITY.radius },
+      ...GRAVITY_NODES,
+    ];
+    for (const node of nodes) {
+      const [gx, gy, gz] = node.position;
+      const dx = gx - x;
+      const dy = gy - y;
+      const dz = gz - z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist < node.radius && dist > 1e-6) {
+        const raw = node.strength / (dist * dist + 4);
+        const accel = Math.sign(raw) * Math.min(Math.abs(raw), 14);
+        item.velocity[0] += (dx / dist) * accel * dt;
+        item.velocity[1] += (dy / dist) * accel * dt;
+        item.velocity[2] += (dz / dist) * accel * dt;
+      }
     }
     for (let axis = 0; axis < 3; axis++) {
       item.position[axis] += item.velocity[axis] * dt;
@@ -193,6 +201,7 @@ const publicPlayer = (player) => ({
   position: [player.state.position.x, player.state.position.y, player.state.position.z],
   velocity: [player.state.velocity.x, player.state.velocity.y, player.state.velocity.z],
   stunned: Date.now() < player.stunnedUntil,
+  dead: player.dead ?? false,
   heldBy: player.heldBy ?? null,
   orientation: [
     player.state.orientation.x,
@@ -386,6 +395,8 @@ wss.on('connection', (ws) => {
     },
     intent: { ...NEUTRAL_INTENT },
     stunnedUntil: 0,
+    dead: false,
+    respawn: null,
     heldBy: null,
     holdingDrone: null,
     config: { ...DEFAULT_MOVEMENT_CONFIG },
@@ -456,7 +467,11 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'resetPlayer': {
-        player.state.position = { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 };
+        player.state.position = player.dead && player.respawn
+          ? { ...player.respawn }
+          : { x: ((id % 5) - 2) * 2.5, y: ((id % 3) - 1) * 2, z: 0 };
+        player.dead = false;
+        player.respawn = null;
         player.state.velocity = { x: 0, y: 0, z: 0 };
         player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
         player.stunnedUntil = 0;
@@ -720,7 +735,7 @@ setInterval(() => {
     // Intent expires: a paused/hidden client stops thrusting, but its
     // drone keeps drifting under server physics.
     let intent =
-      now - player.lastInputAt > 600 || now < player.stunnedUntil
+      now - player.lastInputAt > 600 || now < player.stunnedUntil || player.dead
         ? NEUTRAL_INTENT
         : player.intent;
     if (player.heldBy !== null && intent !== NEUTRAL_INTENT) {
@@ -741,20 +756,38 @@ setInterval(() => {
         y: GRAVITY.position[1],
         z: GRAVITY.position[2],
       },
-      strength: player.config.gravityStrength,
+      strength: player.config.gravityStrength * gravityPulseScale(Date.now() / 1000),
       radius: player.config.gravityRadius,
     };
+    const hallNodes = GRAVITY_NODES.map((node) => ({
+      position: { x: node.position[0], y: node.position[1], z: node.position[2] },
+      strength: node.strength,
+      radius: node.radius,
+    }));
     const event = stepMovement(
       player.state,
       intent,
       player.config,
       COLLIDERS,
       TICK_DT,
-      [gravityNode],
-      gravityPulseScale(Date.now() / 1000),
+      [gravityNode, ...hallNodes],
+      1,
     );
     if (event) {
       send(player, { type: 'collision', surface: event.surface, impactSpeed: event.impactSpeed });
+      if (event.surface === 'hazard' && !player.dead) {
+        player.dead = true;
+        const pos = player.state.position;
+        // Died in the hazard course (south of Dark Bay): respawn at its entrance.
+        player.respawn = pos.z > 62 ? { x: 8.4, y: -4.9, z: 63 } : null;
+        player.state.velocity = {
+          x: player.state.velocity.x * 0.3,
+          y: player.state.velocity.y * 0.3,
+          z: player.state.velocity.z * 0.3,
+        };
+        send(player, { type: 'destroyed' });
+        broadcast({ type: 'chat', name: '💥', color: 0xe53935, text: `${player.name}'s drone was destroyed` });
+      }
     }
   }
 

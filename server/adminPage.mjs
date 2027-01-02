@@ -210,7 +210,7 @@ renderer.domElement.addEventListener('wheel', (e) => {
   radius = Math.max(12, Math.min(320, radius * (e.deltaY > 0 ? 1.12 : 0.89)));
 }, { passive: false });
 
-const surfaceColors = { panel: 0x3d5a78, bouncy: 0xff8a3d, padded: 0x2ec4b6, boost: 0x38b6ff };
+const surfaceColors = { panel: 0x3d5a78, bouncy: 0xff8a3d, padded: 0x2ec4b6, boost: 0x38b6ff, hazard: 0xe53935, dark: 0x222226 };
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const materials = {};
 for (const [name, color] of Object.entries(surfaceColors)) {

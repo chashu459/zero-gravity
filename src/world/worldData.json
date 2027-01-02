@@ -512,6 +512,90 @@
         0,
         0
       ]
+    },
+    {
+      "id": "hub-core",
+      "name": "Junction core",
+      "position": [
+        47.6,
+        -5.6,
+        77
+      ],
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "mass": 1.0,
+      "material": "metal",
+      "bounds": [
+        [
+          42,
+          -11.2,
+          61.6
+        ],
+        [
+          61.6,
+          8.4,
+          81.2
+        ]
+      ]
+    },
+    {
+      "id": "gravity-orb",
+      "name": "Gravity orb",
+      "position": [
+        53.2,
+        25.2,
+        64.4
+      ],
+      "velocity": [
+        0.3,
+        0,
+        0.2
+      ],
+      "mass": 0.7,
+      "material": "glass",
+      "bounds": [
+        [
+          42,
+          14,
+          53.2
+        ],
+        [
+          64.4,
+          36.4,
+          75.6
+        ]
+      ]
+    },
+    {
+      "id": "dark-cache",
+      "name": "Dark cache",
+      "position": [
+        -39.2,
+        -4.9,
+        58.1
+      ],
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "mass": 1.3,
+      "material": "metal",
+      "bounds": [
+        [
+          -42,
+          -7,
+          28
+        ],
+        [
+          -8.4,
+          -2.8,
+          60.2
+        ]
+      ]
     }
   ],
   "depositZone": {
@@ -521,5 +605,47 @@
       4.2
     ],
     "radius": 3.0
-  }
+  },
+  "gravityNodes": [
+    {
+      "position": [
+        47.6,
+        25.2,
+        58.8
+      ],
+      "radius": 18,
+      "strength": 45,
+      "color": 8967963
+    },
+    {
+      "position": [
+        58.8,
+        19.6,
+        70
+      ],
+      "radius": 20,
+      "strength": 95,
+      "color": 16753920
+    },
+    {
+      "position": [
+        53.2,
+        30.8,
+        64.4
+      ],
+      "radius": 22,
+      "strength": 165,
+      "color": 16711680
+    },
+    {
+      "position": [
+        47.6,
+        16.8,
+        70
+      ],
+      "radius": 16,
+      "strength": -75,
+      "color": 65535
+    }
+  ]
 }

@@ -393,24 +393,42 @@ export class WorldBuilder {
   }
 
   /**
-   * A section-name label on a wall. `face` says which wall it sits on
-   * (e.g. 'nz' = the wall in the -Z direction, label facing +Z into room).
+   * Wall marking where a sign used to hang: flush accent bars in a
+   * motif hashed from the section name, so each place has a learnable
+   * pattern instead of floating text. No collider, sits on the wall.
    */
   label(text: string, position: Vec3, face: FaceId, accent: number, width = 5.5): void {
     if (!this.visuals) return;
     const frame = FACE_FRAMES[face];
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, width * 0.1875),
-      labelMaterial(text, accent),
-    );
-    plane.position.set(position.x, position.y, position.z);
+    let hash = 0;
+    for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const bars = 2 + (hash % 3); // 2-4 bars
+    const group = new THREE.Group();
+    for (let i = 0; i < bars; i++) {
+      const length = width * (0.45 + ((hash >> (i * 3)) % 5) * 0.13);
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(length, 0.28, 0.05),
+        accentMaterial(accent),
+      );
+      bar.position.set(-width / 2 + length / 2, (i - (bars - 1) / 2) * 0.55, 0);
+      group.add(bar);
+    }
+    // End dot: motif anchor.
+    const dot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.05), accentMaterial(accent));
+    dot.position.set(width / 2 - 0.2, 0, 0);
+    group.add(dot);
     const planeZ = axisUnitVec(frame.axis, -frame.sign);
     const planeY = axisUnitVec(frame.vAxis, 1);
     const planeX = new THREE.Vector3().crossVectors(planeY, planeZ);
-    plane.quaternion.setFromRotationMatrix(
+    group.quaternion.setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(planeX, planeY, planeZ),
     );
-    this.group.add(plane);
+    group.position.set(
+      position.x + planeZ.x * 0.04,
+      position.y + planeZ.y * 0.04,
+      position.z + planeZ.z * 0.04,
+    );
+    this.group.add(group);
   }
 
   /**

@@ -63,7 +63,7 @@ import { Hud } from './ui/hud';
 import { createDroneModel } from './world/droneModel';
 import { SalvageObjects } from './world/salvageObjects';
 import { SmokeTrails } from './world/trail';
-import { TimeTrial, TRIAL_CHECKPOINTS } from './world/timeTrial';
+import { TimeTrial } from './world/timeTrial';
 import { CheckpointSound } from './audio/checkpointSound';
 import { buildScene } from './world/shipEnvironment';
 import worldData from './world/worldData.json';
@@ -136,6 +136,8 @@ export class App {
   private readonly timeTrial = new TimeTrial();
   private readonly checkpointSound = new CheckpointSound();
   private lastTrialIndex = -1;
+  private dead = false;
+  private wreck: THREE.Group | null = null;
   private ownColor = 0x9fd8ff;
   private spraying = false;
   private sprayCooldown = 0;
@@ -201,6 +203,9 @@ export class App {
         this.thrustSound.setMuted(this.config.soundMuted);
       },
       onResetPlayer: () => {
+        this.dead = false;
+        if (this.wreck) this.wreck.visible = false;
+        document.querySelector('#death-banner')?.classList.add('hidden');
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
         else resetPlayerState(this.player);
       },
@@ -239,6 +244,9 @@ export class App {
     this.input = new InputManager(this.renderer.domElement, this.bindings, {
       onToggleDebug: () => this.debugPanel.toggle(),
       onResetPlayer: () => {
+        this.dead = false;
+        if (this.wreck) this.wreck.visible = false;
+        document.querySelector('#death-banner')?.classList.add('hidden');
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
         else resetPlayerState(this.player);
       },
@@ -352,6 +360,17 @@ export class App {
           this.grabbedByName = null;
           this.gameHud.addChat('Ship', 0x66bb6a, `You slipped free of ${name}`, true);
         }
+      },
+      onDestroyed: () => {
+        this.dead = true;
+        this.heldSalvage = null;
+        this.heldDrone = null;
+        document.querySelector('#death-banner')?.classList.remove('hidden');
+        if (!this.wreck) {
+          this.wreck = createDroneModel(this.ownColor, '');
+          this.scene.add(this.wreck);
+        }
+        this.wreck.visible = true;
       },
       onStunned: (seconds) => {
         this.stunnedUntil = performance.now() + seconds * 1000;
@@ -776,9 +795,20 @@ export class App {
     const [x = 0, y = 0, z = 0] = worldData.gravityNode.position;
     return {
       position: { x, y, z },
-      strength: this.config.gravityStrength,
+      strength: this.config.gravityStrength * gravityPulseScale(Date.now() / 1000),
       radius: this.config.gravityRadius,
     };
+  }
+
+  private gravityNodes(): GravityNode[] {
+    return [
+      this.gravityNode(),
+      ...worldData.gravityNodes.map((node) => ({
+        position: { x: node.position[0] ?? 0, y: node.position[1] ?? 0, z: node.position[2] ?? 0 },
+        strength: node.strength,
+        radius: node.radius,
+      })),
+    ];
   }
 
   private readonly handleResize = (): void => {
@@ -845,7 +875,7 @@ export class App {
       this.accumulator += frameDt;
       let steps = 0;
       let strongestEvent = null as ReturnType<typeof stepMovement>;
-      const gravityNodes = [this.gravityNode()];
+      const gravityNodes = this.gravityNodes();
       while (this.accumulator >= FIXED_TIMESTEP && steps < 24) {
         const event = stepMovement(
           this.player,
@@ -854,7 +884,7 @@ export class App {
           this.colliders,
           FIXED_TIMESTEP,
           gravityNodes,
-          gravityPulseScale(Date.now() / 1000),
+          1,
         );
         if (event && (!strongestEvent || event.impactSpeed > strongestEvent.impactSpeed)) {
           strongestEvent = event;
@@ -863,6 +893,15 @@ export class App {
         steps++;
       }
       if (strongestEvent && locked) this.collisionSound.play(strongestEvent);
+      if (strongestEvent?.surface === 'hazard' && !this.dead) {
+        this.dead = true;
+        document.querySelector('#death-banner')?.classList.remove('hidden');
+        if (!this.wreck) {
+          this.wreck = createDroneModel(this.ownColor, '');
+          this.scene.add(this.wreck);
+        }
+        this.wreck.visible = true;
+      }
     }
 
     // Remote drones: smooth toward latest server state.
@@ -996,6 +1035,20 @@ export class App {
       this.camera.position.z +=
         basis.right.z * this.cameraKick.x + basis.head.z * this.cameraKick.y + basis.forward.z * -this.cameraKick.z;
     }
+    if (this.dead && this.wreck) {
+      const t = performance.now() / 1000;
+      const center = new THREE.Vector3(
+        this.player.position.x, this.player.position.y, this.player.position.z,
+      );
+      this.wreck.position.copy(center);
+      this.wreck.rotation.set(t * 0.7, t * 0.45, t * 0.3);
+      this.camera.position.set(
+        center.x + Math.cos(t * 0.35) * 4.5,
+        center.y + 1.6 + Math.sin(t * 0.22) * 0.8,
+        center.z + Math.sin(t * 0.35) * 4.5,
+      );
+      this.camera.lookAt(center);
+    }
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     this.renderer.render(this.scene, this.camera);
@@ -1033,12 +1086,12 @@ export class App {
           ? [
               {
                 id: -2,
-                name: `⏱ ${TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.name ?? 'ring'}`,
-                color: 0xffd54f,
+                name: `⏱ ${this.timeTrial.nextCheckpoint()?.name ?? 'orb'}`,
+                color: 0x66ff88,
                 position: {
-                  x: TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.position[0] ?? 0,
-                  y: TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.position[1] ?? 0,
-                  z: TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.position[2] ?? 0,
+                  x: this.timeTrial.nextCheckpoint()?.position[0] ?? 0,
+                  y: this.timeTrial.nextCheckpoint()?.position[1] ?? 0,
+                  z: this.timeTrial.nextCheckpoint()?.position[2] ?? 0,
                 },
               },
             ]

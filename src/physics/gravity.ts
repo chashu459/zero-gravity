@@ -26,10 +26,8 @@ export function gravityAcceleration(position: Vec3, node: GravityNode): Vec3 {
   const delta = sub(node.position, position);
   const distance = length(delta);
   if (distance > node.radius || distance < 1e-6) return vec3();
-  const magnitude = Math.min(
-    node.strength / (distance * distance + SOFTENING),
-    MAX_ACCELERATION,
-  );
+  const raw = node.strength / (distance * distance + SOFTENING);
+  const magnitude = Math.sign(raw) * Math.min(Math.abs(raw), MAX_ACCELERATION);
   return scale(delta, magnitude / distance);
 }
 

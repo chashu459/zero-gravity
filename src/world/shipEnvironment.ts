@@ -162,6 +162,44 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     .carve([-6, -5, 15], [0, -2, 18])
     .carve([-14, -8, 12], [-6, 0, 20])
     .carve([-12, -2, -16], [-9, 1, 12])
+    // ---- Expansion 2: second hub, gravity hall, hazard course,
+    // dark identical hallways, maze rooms. ----
+    // Second hub (Junction) east of the grid annex, two entrances in
+    // the same shared wall face.
+    .carve([30, -8, 44], [44, 6, 58])
+    .doorBlock(0, 29, [-7, -5], [49, 52], 'px')
+    .doorBlock(0, 29, [-4, -2], [49, 52], 'px')
+    // Gravity hall above the hub; bore from hub and from the cavern.
+    .carve([30, 10, 38], [46, 26, 54])
+    .carve([35, 6, 46], [38, 10, 49])
+    .carve([28, 18, 48], [30, 21, 51])
+    // Hazard course south of the Dark Bay: three entrances in the
+    // same wall face, lanes inside.
+    .carve([0, -8, 48], [12, 4, 72])
+    .carve([1, -5, 44], [3, -2, 48])
+    .carve([5, -5, 44], [7, -2, 48])
+    .carve([9, -5, 44], [11, -2, 48])
+    // Dark identical hallways: uniform corridor grid west/south.
+    .carve([-12, -5, 20], [-9, -2, 24])
+    .carve([-30, -5, 24], [-6, -2, 27])
+    .carve([-30, -5, 32], [-6, -2, 35])
+    .carve([-30, -5, 40], [-6, -2, 43])
+    .carve([-30, -5, 24], [-27, -2, 43])
+    .carve([-20, -5, 24], [-17, -2, 43])
+    .carve([-10, -5, 24], [-7, -2, 43])
+    // Maze rooms east + below spine, loops back to hub/fuel depot.
+    .carve([24, -8, 12], [32, 0, 20])
+    .doorBlock(0, 19, [-5, -2], [14, 17], 'px')
+    .carve([24, -8, 20], [34, 2, 32])
+    .doorBlock(2, 19, [26, 29], [-5, -2], 'pz')
+    .carve([30, -4, 32], [33, -1, 44])
+    .carve([0, -16, 20], [8, -8, 28])
+    .doorBlock(1, -8, [2, 5], [22, 25], 'ny')
+    .carve([2, -14, 28], [5, -11, 36])
+    .carve([0, -16, 36], [8, -8, 44])
+    // Hazard + dark wall typing for whole regions.
+    .surfaceRegion([0, -8, 48], [12, 4, 72], 'hazard')
+    .surfaceRegion([-30, -5, 20], [-6, -2, 43], 'dark')
     // Surface walls: typed faces, texture + response from the wall.
     .surfaceBlock(2, -8, [-6, -1], [-5, 0], 'nz', 'bouncy')
     .surfaceBlock(0, 7, [-5, 0], [1, 6], 'px', 'bouncy')
@@ -269,6 +307,38 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.sphere(vec3(-10, -4, 16), 1.5, STRUCTURE_COLOR, DIRECTIONS.nx.accent, 'bouncy');
   b.label('WEST WING', vec3(-10, -1.2, 12.2), 'nz', DIRECTIONS.nx.accent);
 
+  // ---- Obstacle clusters + new-area dressing ----
+  // Hazard course barriers (hazard surface: touch = destroyed).
+  b.box(vec3(3, -2, 56), vec3(6, 8, 0.8), 0xffffff, { surface: 'hazard', edges: false });
+  b.box(vec3(9, -2, 62), vec3(6, 8, 0.8), 0xffffff, { surface: 'hazard', edges: false });
+  b.box(vec3(6, 1, 68), vec3(12, 6, 0.8), 0xffffff, { surface: 'hazard', edges: false });
+  b.sphere(vec3(6, -4, 59), 1.3, STRUCTURE_COLOR, 0xe53935, 'hazard');
+  b.sphere(vec3(3, 0, 65), 1.1, STRUCTURE_COLOR, 0xe53935, 'hazard');
+  // Junction hub: pillar cluster + gates + sphere chain.
+  b.box(vec3(34, -1, 48), vec3(1, 14, 1), STRUCTURE_COLOR);
+  b.box(vec3(40, -1, 54), vec3(1, 14, 1), STRUCTURE_COLOR);
+  b.box(vec3(37, -1, 51), vec3(8, 1, 1), STRUCTURE_COLOR);
+  b.frameGate(vec3(37, -1, 51), 2, 6, DIRECTIONS.pz.accent);
+  b.sphere(vec3(32, 3, 56), 1.2, STRUCTURE_COLOR, DIRECTIONS.pz.accent, 'bouncy');
+  b.sphere(vec3(42, -5, 46), 1.4, STRUCTURE_COLOR, DIRECTIONS.px.accent);
+  // Gravity hall slalom pillars.
+  b.box(vec3(34, 18, 46), vec3(0.9, 16, 0.9), STRUCTURE_COLOR);
+  b.box(vec3(42, 18, 46), vec3(0.9, 16, 0.9), STRUCTURE_COLOR);
+  b.frameGate(vec3(38, 18, 50), 0, 5, DIRECTIONS.py.accent);
+  // Cargo bay + cavern + hangar clusters (less lonely).
+  b.frameGate(vec3(-3, -3, 3), 0, 4.5, DIRECTIONS.nx.accent);
+  b.box(vec3(3, 4, -3), vec3(0.8, 6, 0.8), STRUCTURE_COLOR);
+  b.sphere(vec3(16, 22, 56), 1.3, STRUCTURE_COLOR, DIRECTIONS.py.accent, 'bouncy');
+  b.sphere(vec3(24, 16, 48), 1.1, STRUCTURE_COLOR, DIRECTIONS.px.accent);
+  b.box(vec3(20, 18, 58), vec3(10, 0.8, 0.8), STRUCTURE_COLOR);
+  b.frameGate(vec3(18, -2, 42), 2, 5.5, DIRECTIONS.pz.accent);
+  b.box(vec3(14, -6, 36), vec3(0.9, 5, 0.9), STRUCTURE_COLOR);
+  b.box(vec3(22, 2, 36), vec3(0.9, 5, 0.9), STRUCTURE_COLOR);
+  // Maze rooms dressing.
+  b.sphere(vec3(28, -4, 16), 1.5, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
+  b.frameGate(vec3(29, -3, 26), 1, 5, DIRECTIONS.pz.accent);
+  b.box(vec3(4, -12, 40), vec3(1, 8, 1), STRUCTURE_COLOR);
+
   b.finalize();
   b.group.scale.setScalar(SHIP_SCALE);
   return { group: b.group, colliders: b.colliders.map(scaleCollider) };
@@ -310,6 +380,8 @@ export function buildScene(): BuiltScene {
     [4, -4, 24],
     [18, -2, 38],
     [20, 20, 52],
+    [37, -1, 51],
+    [38, 18, 46],
   ];
   for (const [x, y, z] of lightPositions) {
     const light = new THREE.PointLight(0xfff2e0, 700, 42, 2);
@@ -368,6 +440,27 @@ export function buildScene(): BuiltScene {
   gravityNodeGroup.add(nodeLight);
   scene.add(gravityNodeGroup);
 
+  // Gravity hall balls: colour by strength, cyan = repulsive.
+  for (const node of worldData.gravityNodes) {
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.9, 28, 20),
+      new THREE.MeshStandardMaterial({
+        color: 0x111111,
+        emissive: node.color,
+        emissiveIntensity: 1.1,
+        roughness: 0.35,
+      }),
+    );
+    ball.position.set(node.position[0] ?? 0, node.position[1] ?? 0, node.position[2] ?? 0);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.35, 0.04, 8, 48),
+      new THREE.MeshBasicMaterial({ color: node.color }),
+    );
+    ring.rotation.x = Math.PI / 3;
+    ball.add(ring);
+    scene.add(ball);
+  }
+
   const colliders: Collider[] = [
     ...environment.colliders,
     {
@@ -376,6 +469,12 @@ export function buildScene(): BuiltScene {
       radius: 1.1,
       surface: 'bouncy',
     },
+    ...worldData.gravityNodes.map((node) => ({
+      kind: 'sphere' as const,
+      center: vec3(node.position[0] ?? 0, node.position[1] ?? 0, node.position[2] ?? 0),
+      radius: 0.95,
+      surface: 'bouncy' as const,
+    })),
   ];
   return { scene, colliders, gravityNodeGroup };
 }
@@ -391,5 +490,11 @@ export function buildColliders(): Collider[] {
   return [
     ...environment.colliders,
     { kind: 'sphere', center: vec3(gx, gy, gz), radius: 1.1, surface: 'bouncy' },
+    ...worldData.gravityNodes.map((node) => ({
+      kind: 'sphere' as const,
+      center: vec3(node.position[0] ?? 0, node.position[1] ?? 0, node.position[2] ?? 0),
+      radius: 0.95,
+      surface: 'bouncy' as const,
+    })),
   ];
 }

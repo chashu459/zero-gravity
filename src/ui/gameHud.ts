@@ -33,6 +33,7 @@ export class GameHud {
     container.innerHTML = `
       <div id="objective"></div>
       <div id="trial"></div>
+      <div id="death-banner" class="hidden">💥 DRONE DESTROYED — press R to respawn</div>
       <div id="player-list"></div>
       <div id="interact-prompt" class="hidden"></div>
       <div id="chat-panel">

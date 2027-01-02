@@ -748,3 +748,6 @@ kbd {
 
 
 #trial { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); color: #bfefff; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }
+
+#death-banner { position: fixed; top: 38%; left: 50%; transform: translate(-50%,-50%); color: #ff8a80; font-size: 26px; font-weight: 700; text-shadow: 0 2px 12px #000; pointer-events: none; letter-spacing: 1px; }
+#death-banner.hidden { display: none; }

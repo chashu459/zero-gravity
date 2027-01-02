@@ -203,6 +203,7 @@ export const SURFACE_LEGEND: readonly {
   { surface: 'bouncy', label: 'Bouncy pad', swatch: '#ff7a1a', description: 'reflects you' },
   { surface: 'padded', label: 'Padded mat', swatch: '#14665e', description: 'absorbs impact + slide' },
   { surface: 'boost', label: 'Boost pad', swatch: '#123a5e', description: 'launches you away' },
+  { surface: 'hazard', label: 'Hazard', swatch: '#c62828', description: 'destroys your drone' },
 ];
 
 const surfaceTextureCache = new Map<SurfaceType, THREE.CanvasTexture>();
@@ -251,6 +252,26 @@ function getSurfaceTexture(surface: SurfaceType): THREE.CanvasTexture {
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, size - 4, size - 4);
+  } else if (surface === 'hazard') {
+    ctx.fillStyle = '#1a0505';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#e53935';
+    ctx.lineWidth = 30;
+    for (const offset of [-64, 64, 192, 320]) {
+      ctx.beginPath();
+      ctx.moveTo(offset - 64, size + 20);
+      ctx.lineTo(offset + 64, -20);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,80,80,0.9)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, size - 8, size - 8);
+  } else if (surface === 'dark') {
+    ctx.fillStyle = '#060607';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#0d0d0f';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, size - 4, size - 4);
   } else {
     // boost
     ctx.fillStyle = '#123a5e';
@@ -298,7 +319,7 @@ export function surfaceMaterial(
     map: texture,
     roughness: surface === 'padded' ? 1 : 0.55,
     metalness: 0.05,
-    emissive: surface === 'boost' ? 0x0a2e44 : surface === 'bouncy' ? 0x331100 : 0x000000,
+    emissive: surface === 'boost' ? 0x0a2e44 : surface === 'bouncy' ? 0x331100 : surface === 'hazard' ? 0x330000 : 0x000000,
   });
   surfaceMaterialCache.set(key, material);
   return material;

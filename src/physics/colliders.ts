@@ -34,7 +34,7 @@ import {
   type Vec3,
 } from '../core/vec3';
 
-export type SurfaceType = 'panel' | 'bouncy' | 'padded' | 'boost';
+export type SurfaceType = 'panel' | 'bouncy' | 'padded' | 'boost' | 'hazard' | 'dark';
 
 export type Collider =
   | { kind: 'aabb'; min: Vec3; max: Vec3; surface: SurfaceType }
@@ -151,7 +151,7 @@ const makeEvent = (
   normal: Vec3,
   position: Vec3,
 ): CollisionEvent | null =>
-  surface === 'boost' || response.impactSpeed >= IMPACT_EVENT_THRESHOLD
+  surface === 'boost' || surface === 'hazard' || response.impactSpeed >= IMPACT_EVENT_THRESHOLD
     ? { surface, impactSpeed: response.impactSpeed, normal, position }
     : null;
 

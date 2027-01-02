@@ -103,6 +103,22 @@ export class GridBuilder {
     return this;
   }
 
+  /** Type every wall face of empty cells in a box (hazard course, dark maze). */
+  surfaceRegion(
+    min: [number, number, number],
+    max: [number, number, number],
+    surface: Exclude<SurfaceType, 'panel'>,
+  ): this {
+    for (let x = min[0]; x < max[0]; x++)
+      for (let y = min[1]; y < max[1]; y++)
+        for (let z = min[2]; z < max[2]; z++) {
+          if (!this.empty.has(key(x, y, z))) continue;
+          for (const { face } of FACES)
+            this.surfaceFaces.set(`${key(x, y, z)}:${face}`, surface);
+        }
+    return this;
+  }
+
   /** Generate wall panels + colliders into the world builder.
    * Coplanar adjacent panels merge into rectangles (greedy), so a big
    * flat wall is one panel/collider, not one per cell. */
