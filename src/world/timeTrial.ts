@@ -29,16 +29,23 @@ export class TimeTrial {
     TRIAL_CHECKPOINTS.forEach((checkpoint, index) => {
       const isStart = index === 0;
       const isFinish = index === TRIAL_CHECKPOINTS.length - 1;
+      const color = isStart ? 0x66ff88 : isFinish ? 0xffd54f : 0x26c6da;
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.8, 0.12, 10, 40),
-        new THREE.MeshBasicMaterial({
-          color: isStart ? 0x66ff88 : isFinish ? 0xffd54f : 0x26c6da,
-          transparent: true,
-          opacity: 0.35,
-        }),
+        new THREE.SphereGeometry(0.55, 24, 18),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }),
       );
       ring.position.set(...checkpoint.position);
-      ring.rotation.set(index * 0.7, index * 1.1, 0);
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(1.05, 24, 18),
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.18,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      ring.add(halo);
       this.rings.push(ring);
       this.group.add(ring);
     });
@@ -92,7 +99,7 @@ export class TimeTrial {
       material.opacity = active ? 0.65 + 0.35 * Math.sin(now / 180) : 0.22;
       const scale = active ? 1 + 0.06 * Math.sin(now / 180) : 1;
       ring.scale.setScalar(scale);
-      ring.rotation.z += active ? 0.01 : 0.002;
+
     });
 
     if (this.pathPoints) {
@@ -116,7 +123,7 @@ export class TimeTrial {
     const target = TRIAL_CHECKPOINTS[targetIndex];
     if (!target) return null;
     const distance = playerPos.distanceTo(new THREE.Vector3(...target.position));
-    if (distance > 2.4) return null;
+    if (distance > 1.9) return null;
 
     if (!this.running) {
       this.nextIndex = 1;
@@ -143,8 +150,8 @@ export class TimeTrial {
   hudText(now: number): string {
     if (!this.running) {
       return this.bestSeconds
-        ? `⏱ Time trial best ${this.bestSeconds.toFixed(1)}s — start ring in the Cavern corner`
-        : '⏱ Time trial: fly through the green ring in the Cavern corner';
+        ? `⏱ Time trial best ${this.bestSeconds.toFixed(1)}s — start orb in the Cavern corner`
+        : '⏱ Time trial: touch the green orb in the Cavern corner';
     }
     const target = TRIAL_CHECKPOINTS[this.nextIndex];
     return `⏱ ${this.elapsed(now).toFixed(1)}s → ${target?.name ?? ''} (${this.nextIndex}/${TRIAL_CHECKPOINTS.length - 1})`;
