@@ -132,7 +132,7 @@ function collectSalvage(item, byName) {
     byName,
     collected: collectedCount(),
     total: salvage.length,
-    paintMarks,
+    paintMarks: paintMarks.slice(-600),
   });
   broadcast({ type: 'salvage', salvage: publicSalvage(), collected: collectedCount(), total: salvage.length });
 }
@@ -178,13 +178,15 @@ function stepSalvage(dt) {
   }
 }
 
-const publicSalvage = () =>
-  salvage.map((item) => ({
+const round2 = (v) => Math.round(v * 100) / 100;
+const round3 = (v) => Math.round(v * 1000) / 1000;
+const publicSalvage = (items = salvage) =>
+  items.map((item) => ({
     id: item.id,
     name: item.name,
-    position: item.position,
+    position: item.position.map(round2),
     collected: item.collected,
-    collectedBy: item.collectedBy,
+    ...(item.collectedBy ? { collectedBy: item.collectedBy } : {}),
     heldBy: item.heldBy,
   }));
 
@@ -199,16 +201,24 @@ const publicPlayer = (player) => ({
   id: player.id,
   name: player.name,
   color: player.color,
-  position: [player.state.position.x, player.state.position.y, player.state.position.z],
-  velocity: [player.state.velocity.x, player.state.velocity.y, player.state.velocity.z],
-  stunned: Date.now() < player.stunnedUntil,
-  dead: player.dead ?? false,
+  position: [
+    round2(player.state.position.x),
+    round2(player.state.position.y),
+    round2(player.state.position.z),
+  ],
+  velocity: [
+    round2(player.state.velocity.x),
+    round2(player.state.velocity.y),
+    round2(player.state.velocity.z),
+  ],
+  ...(Date.now() < player.stunnedUntil ? { stunned: true } : {}),
+  ...(player.dead ? { dead: true } : {}),
   heldBy: player.heldBy ?? null,
   orientation: [
-    player.state.orientation.x,
-    player.state.orientation.y,
-    player.state.orientation.z,
-    player.state.orientation.w,
+    round3(player.state.orientation.x),
+    round3(player.state.orientation.y),
+    round3(player.state.orientation.z),
+    round3(player.state.orientation.w),
   ],
 });
 
@@ -379,7 +389,7 @@ const httpServer = createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+const wss = new WebSocketServer({ server: httpServer, path: '/ws', perMessageDeflate: true });
 
 wss.on('connection', (ws) => {
   const id = nextId++;
@@ -417,7 +427,7 @@ wss.on('connection', (ws) => {
     salvage: publicSalvage(),
     collected: collectedCount(),
     total: salvage.length,
-    paintMarks,
+    paintMarks: paintMarks.slice(-600),
   });
   broadcast({ type: 'playerJoined', player: publicPlayer(player) }, id);
   broadcast({
@@ -956,14 +966,39 @@ setInterval(() => {
   collideSalvagePairs();
   stepSalvage(TICK_DT);
 
-  if (tickCount % 2 === 0 && players.size > 0) {
+  // Bandwidth: players at 20 Hz, salvage at 5 Hz (grab/collect events
+  // broadcast immediately). Full state at 30 Hz was ~370 MB/hr/player.
+  if (players.size > 0 && tickCount % 3 === 0) {
     broadcast({ type: 'players', players: [...players.values()].map(publicPlayer) });
-    broadcast({
-      type: 'salvage',
-      salvage: publicSalvage(),
-      collected: collectedCount(),
-      total: salvage.length,
+  }
+  if (players.size > 0 && tickCount % 6 === 0) {
+    // Delta: only salvage that moved / changed state since last send.
+    const changed = salvage.filter((item) => {
+      const last = item.lastSent;
+      const moved =
+        !last ||
+        Math.hypot(
+          item.position[0] - last[0],
+          item.position[1] - last[1],
+          item.position[2] - last[2],
+        ) > 0.03 ||
+        item.collected !== item.lastCollected ||
+        item.heldBy !== item.lastHeldBy;
+      if (moved) {
+        item.lastSent = [...item.position];
+        item.lastCollected = item.collected;
+        item.lastHeldBy = item.heldBy;
+      }
+      return moved;
     });
+    if (changed.length > 0) {
+      broadcast({
+        type: 'salvage',
+        salvage: publicSalvage(changed),
+        collected: collectedCount(),
+        total: salvage.length,
+      });
+    }
   }
 }, 1000 / 60);
 
