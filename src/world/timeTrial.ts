@@ -4,11 +4,11 @@ import * as THREE from 'three';
 export const TRIAL_CHECKPOINTS: Array<{ name: string; position: [number, number, number] }> = [
   { name: 'Cavern start', position: [19.6, 23.8, 65.8] },
   { name: 'Grid Loft', position: [28, 9.8, 72.8] },
-  { name: 'Hangar', position: [25.2, -2.8, 53.2] },
+  { name: 'Hangar', position: [21, -5.6, 58.8] },
   { name: 'Spine', position: [5.6, -5.6, 33.6] },
-  { name: 'Cargo Bay', position: [0, 0, 0] },
+  { name: 'Cargo Bay corner', position: [-8.4, 8.4, -8.4] },
   { name: 'Crew', position: [-25.2, -5.6, 5.6] },
-  { name: 'Atrium', position: [-25.2, 25.2, 0] },
+  { name: 'Atrium', position: [-21, 28, 2.8] },
   { name: 'Observation', position: [-5.6, 25.2, 0] },
   { name: 'Salvage Dock finish', position: [-4.2, -8, 4.2] },
 ];
