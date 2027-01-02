@@ -147,6 +147,8 @@ export class App {
   private beacon: THREE.Group | null = null;
   private beaconPos: THREE.Vector3 | null = null;
   private transitionStarted = 0;
+  private transitionCount = 0;
+  private lastTransition = 'none';
   private debris: Array<{
     mesh: THREE.Mesh;
     velocity: THREE.Vector3;
@@ -1195,6 +1197,11 @@ export class App {
       ));
       if (distToBeacon < 24) {
         // Silent swap: no fade, no message. The light was the door.
+        this.transitionCount += 1;
+        this.lastTransition =
+          `#${this.transitionCount} at ${new Date().toLocaleTimeString()} ` +
+          `from (${this.player.position.x.toFixed(0)}, ${this.player.position.y.toFixed(0)}, ${this.player.position.z.toFixed(0)}) ` +
+          `drift ${driftDist.toFixed(0)}m -> sector 2 (${this.multiplayer.connected ? 'online' : 'offline'})`;
         this.beaconPos = null;
         this.beacon.visible = false;
         if (this.multiplayer.connected) {
@@ -1417,6 +1424,8 @@ export class App {
           gravityPulseScale(Date.now() / 1000),
         this.fpsEma,
         this.worstFrameMs,
+        `sector&nbsp;transitions ${this.transitionCount} &nbsp;beacon ${this.beaconPos ? 'active' : '—'}<br>` +
+          `last&nbsp;&nbsp;${this.lastTransition}`,
       );
       this.worstFrameMs = 0;
     }
