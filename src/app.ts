@@ -332,7 +332,7 @@ export class App {
         this.player.position = { x: 0, y: 0, z: 0 };
         this.player.velocity = { x: 0, y: 0, z: 0 };
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
-        this.gameHud.addChat('Sectors reset — map cleared, back at the ship.');
+        this.gameHud.addChat('Ship', 0x4fc3f7, 'Sectors reset — map cleared, back at the ship.', true);
       },
     });
 
