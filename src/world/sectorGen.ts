@@ -34,8 +34,8 @@ function rng(seed: number): () => number {
   };
 }
 
-export function generateSector(index: number): SectorData {
-  const origin = sectorOrigin(index);
+export function generateSector(index: number, originOverride?: [number, number, number]): SectorData {
+  const origin = originOverride ?? sectorOrigin(index);
   const rand = rng(index * 2654435761);
   const boxes: SectorBox[] = [];
   const spheres: SectorSphere[] = [];

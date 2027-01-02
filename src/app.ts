@@ -140,6 +140,7 @@ export class App {
   private entryDir: [number, number, number] = [1, 0, 0];
   private sectorExits: Record<number, Array<{ dir: [number, number, number]; target: number }>> = {};
   private nextSectorId = 1;
+  private sectorOrigins: Record<number, [number, number, number]> = { 0: [0, 0, 0] };
   private readonly gravityNodeGroup: THREE.Group;
   private readonly checkpointBeacons: Map<string, THREE.Mesh>;
   private nearCheckpoint: { id: string; name: string } | null = null;
@@ -229,9 +230,11 @@ export class App {
         const parsed = JSON.parse(saved) as {
           exits: Record<number, Array<{ dir: [number, number, number]; target: number }>>;
           next: number;
+          origins?: Record<number, [number, number, number]>;
         };
         this.sectorExits = parsed.exits ?? {};
         this.nextSectorId = parsed.next ?? 1;
+        this.sectorOrigins = parsed.origins ?? { 0: [0, 0, 0] };
       }
     } catch { /* fresh map */ }
     this.colliders = this.baseColliders;
@@ -956,7 +959,7 @@ export class App {
       this.colliders = this.baseColliders;
       return;
     }
-    const data = generateSector(index);
+    const data = generateSector(index, this.sectorOrigins[index]);
     const group = new THREE.Group();
     const material = new THREE.MeshStandardMaterial({
       color: 0x5a6a7a, roughness: 0.6, metalness: 0.4,
@@ -1276,7 +1279,7 @@ export class App {
         }
       }
     }
-    const sectorOriginNow = sectorOrigin(this.sector);
+    const sectorOriginNow = this.sectorOrigins[this.sector] ?? sectorOrigin(this.sector);
     const driftDist = Math.hypot(
       this.player.position.x - sectorOriginNow[0],
       this.player.position.y - sectorOriginNow[1],
@@ -1385,10 +1388,7 @@ export class App {
           this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
         );
         const dirVec = vel.lengthSq() > 0.5 ? vel.normalize() : new THREE.Vector3(1, 0, 0);
-        // Relativity: exits snap to 60-degree directions, so sectors
-        // sit at fixed angles relative to each other.
-        const snapped = snapDirection60(dirVec);
-        const dir: [number, number, number] = [snapped.x, snapped.y, snapped.z];
+        const dir: [number, number, number] = [dirVec.x, dirVec.y, dirVec.z];
         const exits = this.sectorExits[this.sector] ?? [];
         const known = exits.find(
           (exit) => exit.dir[0] * dir[0] + exit.dir[1] * dir[1] + exit.dir[2] * dir[2] > 0.82,
@@ -1397,18 +1397,45 @@ export class App {
         if (known) {
           target = known.target;
         } else {
-          target = this.nextSectorId;
-          this.nextSectorId += 1;
+          // Spacing rule: a new sector must sit far from every
+          // existing sector. Candidate origin is 1400m along dir;
+          // if that lands near a known sector, it IS that sector.
+          const here = this.sectorOrigins[this.sector] ?? [0, 0, 0];
+          const candidate: [number, number, number] = [
+            here[0] + dir[0] * 1400,
+            here[1] + dir[1] * 1400,
+            here[2] + dir[2] * 1400,
+          ];
+          let nearest: number | null = null;
+          let nearestDist = Infinity;
+          for (const [idText, origin] of Object.entries(this.sectorOrigins)) {
+            const dist = Math.hypot(
+              candidate[0] - origin[0], candidate[1] - origin[1], candidate[2] - origin[2],
+            );
+            if (dist < nearestDist) {
+              nearestDist = dist;
+              nearest = Number(idText);
+            }
+          }
+          if (nearest !== null && nearestDist < 1000 && nearest !== this.sector) {
+            target = nearest;
+          } else {
+            target = this.nextSectorId;
+            this.nextSectorId += 1;
+            this.sectorOrigins[target] = candidate;
+          }
           exits.push({ dir, target });
           this.sectorExits[this.sector] = exits;
           const back = this.sectorExits[target] ?? [];
-          back.push({ dir: [-dir[0], -dir[1], -dir[2]], target: this.sector });
-          this.sectorExits[target] = back;
+          if (!back.some((exit) => exit.target === this.sector)) {
+            back.push({ dir: [-dir[0], -dir[1], -dir[2]], target: this.sector });
+            this.sectorExits[target] = back;
+          }
         }
         try {
           localStorage.setItem(
             'zero-gravity:sector-map',
-            JSON.stringify({ exits: this.sectorExits, next: this.nextSectorId }),
+            JSON.stringify({ exits: this.sectorExits, next: this.nextSectorId, origins: this.sectorOrigins }),
           );
         } catch { /* map memory is best-effort */ }
         this.transitionCount += 1;
@@ -1420,9 +1447,9 @@ export class App {
         this.beacon.visible = false;
         this.entryDir = dir;
         this.buildSector(target);
-        const dest = sectorOrigin(target);
+        const dest = this.sectorOrigins[target] ?? sectorOrigin(target);
         if (this.multiplayer.connected) {
-          this.multiplayer.sectorTransition(target, dir);
+          this.multiplayer.sectorTransition(target, dir, dest);
           // Optimistic local placement; server confirms same spot.
           this.player.position = {
             x: dest[0] - dir[0] * 190,

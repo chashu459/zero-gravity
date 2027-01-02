@@ -222,8 +222,8 @@ export class MultiplayerClient {
     this.send({ type: 'config', config });
   }
 
-  sectorTransition(target: number, dir: [number, number, number]): void {
-    this.send({ type: 'sectorTransition', target, dir });
+  sectorTransition(target: number, dir: [number, number, number], origin: [number, number, number]): void {
+    this.send({ type: 'sectorTransition', target, dir, origin });
   }
 
   setSpawn(id: string): void {

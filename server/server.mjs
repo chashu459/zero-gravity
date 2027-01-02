@@ -40,10 +40,11 @@ const { DEFAULT_MOVEMENT_CONFIG } = require('../server-dist/config/movementConfi
 const COLLIDERS = buildColliders();
 const { generateSector, sectorOrigin } = require('../server-dist/world/sectorGen.js');
 const sectorColliderCache = new Map();
+const sectorOrigins = new Map([[0, [0, 0, 0]]]);
 function collidersForSector(index) {
   if (!index) return COLLIDERS;
   if (!sectorColliderCache.has(index)) {
-    const data = generateSector(index);
+    const data = generateSector(index, sectorOrigins.get(index));
     const extra = [];
     for (const box of data.boxes) {
       extra.push({
@@ -509,14 +510,18 @@ wss.on('connection', (ws) => {
       case 'sectorTransition': {
         const pos = player.state.position;
         const current = player.sector ?? 0;
-        const origin = sectorOrigin(current);
+        const origin = sectorOrigins.get(current) ?? sectorOrigin(current);
         const dist = Math.hypot(pos.x - origin[0], pos.y - origin[1], pos.z - origin[2]);
         const target = Math.max(0, Math.min(999, Math.floor(message.target ?? current + 1)));
         const dir = Array.isArray(message.dir) ? message.dir : [1, 0, 0];
         const len = Math.hypot(dir[0] ?? 1, dir[1] ?? 0, dir[2] ?? 0) || 1;
         const d = [(dir[0] ?? 1) / len, (dir[1] ?? 0) / len, (dir[2] ?? 0) / len];
         if (dist > 400 && !player.dead && target !== current) {
-          const dest = sectorOrigin(target);
+          if (Array.isArray(message.origin)) {
+            sectorOrigins.set(target, message.origin);
+            sectorColliderCache.delete(target);
+          }
+          const dest = sectorOrigins.get(target) ?? sectorOrigin(target);
           // Appear in the distance, flying in — not on top of it.
           player.state.position = {
             x: dest[0] - d[0] * 190,
@@ -531,7 +536,7 @@ wss.on('connection', (ws) => {
           player.sector = target;
           player.entryDir = d;
           if (target > 0) {
-            const checkpoint = generateSector(target).checkpoint;
+            const checkpoint = generateSector(target, dest).checkpoint;
             player.spawnPoint = { x: checkpoint[0], y: checkpoint[1], z: checkpoint[2] };
             player.spawnName = `Sector ${target}`;
           }
