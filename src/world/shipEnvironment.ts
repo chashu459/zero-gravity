@@ -471,7 +471,7 @@ export function buildScene(): BuiltScene {
   for (let i = 0; i < starCount; i++) {
     const theta = rand() * Math.PI * 2;
     const phi = Math.acos(2 * rand() - 1);
-    const radius = 420;
+    const radius = 380;
     starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
     starPositions[i * 3 + 1] = radius * Math.cos(phi);
     starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
@@ -493,8 +493,8 @@ export function buildScene(): BuiltScene {
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 2.3, sizeAttenuation: false, vertexColors: true,
-      transparent: true, opacity: 0.95, depthWrite: false,
+      size: 3.2, sizeAttenuation: false, vertexColors: true,
+      transparent: false, depthWrite: false, depthTest: true,
     }),
   );
   stars.name = 'stars';
