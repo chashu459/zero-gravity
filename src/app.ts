@@ -137,6 +137,8 @@ export class App {
   private readonly checkpointSound = new CheckpointSound();
   private lastTrialIndex = -1;
   private dead = false;
+  private deadYaw = 0;
+  private deadPitch = 0.35;
   private spawnName: string | null = null;
   private spawnPoint: { x: number; y: number; z: number } | null = null;
   private wreck: THREE.Group | null = null;
@@ -844,7 +846,16 @@ export class App {
     const locked = this.input.isPointerLocked;
     if (locked) {
       const mouse = this.input.consumeMouseDelta();
-      applyMouseLook(this.player, mouse.x, mouse.y, this.config.mouseSensitivity);
+      if (this.dead) {
+        // Death cam: mouse orbits the wreck instead of turning it.
+        this.deadYaw -= mouse.x * 0.005;
+        this.deadPitch = Math.max(
+          -1.2,
+          Math.min(1.2, this.deadPitch + mouse.y * 0.005),
+        );
+      } else {
+        applyMouseLook(this.player, mouse.x, mouse.y, this.config.mouseSensitivity);
+      }
     } else {
       this.input.consumeMouseDelta();
     }
@@ -1074,11 +1085,53 @@ export class App {
       );
       this.wreck.position.copy(center);
       this.wreck.rotation.set(t * 0.7, t * 0.45, t * 0.3);
-      this.camera.position.set(
-        center.x + Math.cos(t * 0.35) * 4.5,
-        center.y + 1.6 + Math.sin(t * 0.22) * 0.8,
-        center.z + Math.sin(t * 0.35) * 4.5,
+      const dir = new THREE.Vector3(
+        Math.cos(this.deadPitch) * Math.cos(this.deadYaw),
+        Math.sin(this.deadPitch),
+        Math.cos(this.deadPitch) * Math.sin(this.deadYaw),
       );
+      // Clamp orbit distance so the camera never enters a wall.
+      let dist = 4.5;
+      for (const collider of this.colliders) {
+        let hit = Infinity;
+        if (collider.kind === 'aabb') {
+          let tMin = 0;
+          let tMax = dist;
+          let ok = true;
+          const origin = [center.x, center.y, center.z];
+          const direction = [dir.x, dir.y, dir.z];
+          const mins = [collider.min.x, collider.min.y, collider.min.z];
+          const maxs = [collider.max.x, collider.max.y, collider.max.z];
+          for (let axis = 0; axis < 3; axis++) {
+            const o = origin[axis] ?? 0;
+            const dd = direction[axis] ?? 0;
+            if (Math.abs(dd) < 1e-8) {
+              if (o < (mins[axis] ?? 0) || o > (maxs[axis] ?? 0)) { ok = false; break; }
+            } else {
+              let t1 = ((mins[axis] ?? 0) - o) / dd;
+              let t2 = ((maxs[axis] ?? 0) - o) / dd;
+              if (t1 > t2) [t1, t2] = [t2, t1];
+              tMin = Math.max(tMin, t1);
+              tMax = Math.min(tMax, t2);
+              if (tMin > tMax) { ok = false; break; }
+            }
+          }
+          if (ok && tMin > 0) hit = tMin;
+        } else {
+          const oc = center.clone().sub(
+            new THREE.Vector3(collider.center.x, collider.center.y, collider.center.z),
+          );
+          const b = oc.dot(dir);
+          const c = oc.lengthSq() - collider.radius * collider.radius;
+          const disc = b * b - c;
+          if (disc >= 0) {
+            const tHit = -b - Math.sqrt(disc);
+            if (tHit > 0) hit = tHit;
+          }
+        }
+        if (hit < dist) dist = Math.max(0.7, hit - 0.35);
+      }
+      this.camera.position.copy(center).addScaledVector(dir, dist);
       this.camera.lookAt(center);
     }
     this.renderer.setScissorTest(false);
