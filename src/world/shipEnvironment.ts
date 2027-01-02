@@ -463,6 +463,7 @@ export function buildScene(): BuiltScene {
       sizeAttenuation: true,
     }),
   );
+  dust.name = 'dust';
   scene.add(dust);
 
   // Stars: far shell of points, visible outside (and through the airlock).

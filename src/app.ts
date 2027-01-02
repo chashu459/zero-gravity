@@ -1354,6 +1354,12 @@ export class App {
       }
     }
     this.salvageObjects.update(frameDt);
+    const dust = this.scene.getObjectByName('dust');
+    if (dust) {
+      // Interior dust motes only; hide outside the ship / in sectors.
+      dust.visible = this.sector === 0 &&
+        Math.hypot(this.player.position.x, this.player.position.y, this.player.position.z) < 60;
+    }
     const stars = this.scene.getObjectByName('stars');
     if (stars) {
       stars.position.set(
