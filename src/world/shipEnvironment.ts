@@ -355,6 +355,18 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.sphere(vec3(-30, -12, -44), 2, STRUCTURE_COLOR, DIRECTIONS.ny.accent);
   b.box(vec3(-20, -16, -30), vec3(14, 1, 1), STRUCTURE_COLOR);
 
+  // Far derelict: 田-shaped frame station, found by drifting out.
+  const dx = -180, dy = 60, dz = -160;
+  b.box(vec3(dx, dy + 14, dz), vec3(30, 1.4, 1.4), STRUCTURE_COLOR);
+  b.box(vec3(dx, dy - 14, dz), vec3(30, 1.4, 1.4), STRUCTURE_COLOR);
+  b.box(vec3(dx - 14, dy, dz), vec3(1.4, 30, 1.4), STRUCTURE_COLOR);
+  b.box(vec3(dx + 14, dy, dz), vec3(1.4, 30, 1.4), STRUCTURE_COLOR);
+  b.box(vec3(dx, dy, dz), vec3(30, 1.1, 1.1), STRUCTURE_COLOR);
+  b.box(vec3(dx, dy, dz), vec3(1.1, 30, 1.1), STRUCTURE_COLOR);
+  b.sphere(vec3(dx, dy, dz), 2.2, STRUCTURE_COLOR, 0xffd54f, 'bouncy');
+  b.frameGate(vec3(dx, dy + 7, dz), 2, 8, 0xffd54f);
+  b.box(vec3(dx + 20, dy - 8, dz + 6), vec3(8, 6, 8), STRUCTURE_COLOR);
+
   b.finalize();
   b.group.scale.setScalar(SHIP_SCALE);
   return { group: b.group, colliders: b.colliders.map(scaleCollider) };
@@ -451,6 +463,9 @@ export function buildScene(): BuiltScene {
   const exteriorLight = new THREE.PointLight(0xcfe4ff, 900, 160, 1.6);
   exteriorLight.position.set(-50, 30, -60);
   scene.add(exteriorLight);
+  const derelictLight = new THREE.PointLight(0xffd54f, 1200, 220, 1.5);
+  derelictLight.position.set(-252, 84, -224);
+  scene.add(derelictLight);
 
   // Artificial gravity node: glowing core + counter-rotating rings.
   const gravityNodeGroup = new THREE.Group();

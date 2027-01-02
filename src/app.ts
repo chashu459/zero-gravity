@@ -1148,7 +1148,7 @@ export class App {
       this.player.position.x, this.player.position.y, this.player.position.z,
     );
     this.gameHud.setPrompt(
-      driftDist > 190
+      driftDist > 430
         ? '⚠ Signal weak — drifting too far from the ship (R to respawn)'
         : this.nearCheckpoint && !this.heldSalvage && !this.heldDrone
         ? this.nearCheckpoint.name === this.spawnName
@@ -1301,6 +1301,16 @@ export class App {
                   y: this.timeTrial.nextCheckpoint()?.position[1] ?? 0,
                   z: this.timeTrial.nextCheckpoint()?.position[2] ?? 0,
                 },
+              },
+            ]
+          : []),
+        ...(Math.hypot(this.player.position.x, this.player.position.y, this.player.position.z) > 90
+          ? [
+              {
+                id: -3,
+                name: '📡 faint signal',
+                color: 0xffd54f,
+                position: { x: -252, y: 84, z: -224 },
               },
             ]
           : []),
