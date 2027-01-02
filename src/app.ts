@@ -244,6 +244,10 @@ export class App {
     this.camera = createFirstPersonCamera(this.config.fieldOfView);
     this.rearCamera = createFirstPersonCamera(90);
 
+    const shipBuoy = this.createBuoy();
+    shipBuoy.position.set(-252, 100, -224);
+    shipBuoy.name = 'sector-buoy';
+    this.scene.add(shipBuoy);
     this.salvageObjects = new SalvageObjects(worldData.salvage);
     this.scene.add(this.salvageObjects.group);
     this.scene.add(createDepositZone());
@@ -1047,6 +1051,43 @@ export class App {
     ctx.fillText('you', px + 8, py + 4);
   }
 
+  private createBuoy(): THREE.Group {
+    const buoy = new THREE.Group();
+    const hull = new THREE.MeshStandardMaterial({
+      color: 0x8d99a6, roughness: 0.45, metalness: 0.6,
+    });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 2.2, 6, 14), hull);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), hull);
+    mast.position.y = 2.6;
+    const dish = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.8, 20, 1, true), hull);
+    dish.position.y = 4.2;
+    dish.rotation.x = Math.PI;
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    );
+    lamp.name = 'buoy-lamp';
+    lamp.position.y = 1.9;
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(1.7, 16, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0x9fd8ff, transparent: true, opacity: 0.3,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }),
+    );
+    halo.name = 'buoy-halo';
+    halo.position.y = 1.9;
+    const ringA = new THREE.Mesh(
+      new THREE.TorusGeometry(2.1, 0.07, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffd54f }),
+    );
+    ringA.rotation.x = Math.PI / 2.3;
+    const light = new THREE.PointLight(0xbfe3ff, 900, 200, 1.4);
+    light.position.y = 1.9;
+    buoy.add(body, mast, dish, lamp, halo, ringA, light);
+    return buoy;
+  }
+
   private buildSector(index: number): void {
     if (this.sectorGroup) this.scene.remove(this.sectorGroup);
     this.sector = index;
@@ -1111,6 +1152,10 @@ export class App {
       name: `Sector ${index}`,
       position: data.checkpoint,
     };
+    const buoy = this.createBuoy();
+    buoy.position.set(data.origin[0], data.origin[1] + 16, data.origin[2]);
+    buoy.name = 'sector-buoy';
+    group.add(buoy);
     this.sectorGroup = group;
     this.colliders = colliders;
     this.scene.add(group);
@@ -1412,83 +1457,20 @@ export class App {
       const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 450);
       this.faintLight.scale.setScalar(pulse);
     }
-    // Drift transition: far from the sector, a signal buoy appears ahead.
-    if (driftDist > 430 && !this.beaconPos && !this.dead && performance.now() > this.buoyCooldownUntil) {
-      const vel = new THREE.Vector3(
-        this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
-      );
-      const ahead = vel.lengthSq() > 0.5
-        ? vel.normalize()
-        : new THREE.Vector3(0, 0, -1).applyQuaternion(
-            new THREE.Quaternion(
-              this.player.orientation.x, this.player.orientation.y,
-              this.player.orientation.z, this.player.orientation.w,
-            ),
-          );
-      this.beaconPos = new THREE.Vector3(
-        this.player.position.x, this.player.position.y, this.player.position.z,
-      ).addScaledVector(ahead, 130);
-      if (!this.beacon) {
-        // Signal buoy: body, mast, dish, blinking lamp, rings.
-        this.beacon = new THREE.Group();
-        const hull = new THREE.MeshStandardMaterial({
-          color: 0x8d99a6, roughness: 0.45, metalness: 0.6,
-        });
-        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 2.2, 6, 14), hull);
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), hull);
-        mast.position.y = 2.6;
-        const dish = new THREE.Mesh(
-          new THREE.ConeGeometry(1.5, 0.8, 20, 1, true), hull,
-        );
-        dish.position.y = 4.2;
-        dish.rotation.x = Math.PI;
-        const lamp = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 14, 10),
-          new THREE.MeshBasicMaterial({ color: 0xffffff }),
-        );
-        lamp.name = 'buoy-lamp';
-        lamp.position.y = 1.9;
-        const halo = new THREE.Mesh(
-          new THREE.SphereGeometry(1.7, 16, 12),
-          new THREE.MeshBasicMaterial({
-            color: 0x9fd8ff, transparent: true, opacity: 0.3,
-            blending: THREE.AdditiveBlending, depthWrite: false,
-          }),
-        );
-        halo.name = 'buoy-halo';
-        halo.position.y = 1.9;
-        const ringA = new THREE.Mesh(
-          new THREE.TorusGeometry(2.1, 0.07, 8, 36),
-          new THREE.MeshBasicMaterial({ color: 0xffd54f }),
-        );
-        ringA.rotation.x = Math.PI / 2.3;
-        const ringB = new THREE.Mesh(
-          new THREE.TorusGeometry(2.1, 0.07, 8, 36), hull,
-        );
-        ringB.rotation.set(0.4, Math.PI / 2.2, 0);
-        const light = new THREE.PointLight(0xbfe3ff, 900, 180, 1.4);
-        light.position.y = 1.9;
-        this.beacon.add(body, mast, dish, lamp, halo, ringA, ringB, light);
-        this.scene.add(this.beacon);
-      }
-      this.beacon.position.copy(this.beaconPos);
-      this.beacon.visible = true;
-    }
-    if (this.beacon && this.beaconPos) {
+    // Sector buoy blink (part of the sector structure).
+    const sectorBuoy = this.sectorGroup?.getObjectByName('sector-buoy') ?? this.scene.getObjectByName('sector-buoy');
+    if (sectorBuoy) {
       const blink = Math.sin(performance.now() / 260) > 0.2 ? 1 : 0.15;
-      const lamp = this.beacon.getObjectByName('buoy-lamp');
-      const halo = this.beacon.getObjectByName('buoy-halo');
+      const lamp = sectorBuoy.getObjectByName('buoy-lamp');
+      const halo = sectorBuoy.getObjectByName('buoy-halo');
       if (lamp) lamp.scale.setScalar(blink);
       if (halo) halo.scale.setScalar(0.6 + blink * 0.7);
-      this.beacon.rotation.y += frameDt * 0.25;
-      const distToBeacon = this.beaconPos.distanceTo(new THREE.Vector3(
-        this.player.position.x, this.player.position.y, this.player.position.z,
-      ));
-      if (distToBeacon > 220) {
-        this.beacon.visible = false;
-        this.beaconPos = null;
-      }
-      if (distToBeacon < 26 && driftDist > 430 && performance.now() > this.buoyCooldownUntil) {
+      sectorBuoy.rotation.y += frameDt * 0.25;
+    }
+    // Drift transition: far enough from the sector, streaming swaps
+    // in the next one. No spawned object, no message.
+    if (driftDist > 560 && !this.dead && performance.now() > this.buoyCooldownUntil) {
+      {
         // Resolve target by angle: a known exit within ~35 degrees
         // returns there; off-angle branches to a new sector.
         const vel = new THREE.Vector3(
@@ -1580,18 +1562,6 @@ export class App {
             this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
           ));
           this.player.velocity = { x: dir[0] * speed, y: dir[1] * speed, z: dir[2] * speed };
-        }
-        // Buoy persists through the swap at the same relative spot,
-        // then drifts behind you — no vanishing tell.
-        if (this.beacon) {
-          this.beacon.position.set(
-            entry[0] + dir[0] * 26,
-            entry[1] + dir[1] * 26,
-            entry[2] + dir[2] * 26,
-          );
-          this.beacon.visible = true;
-          this.beaconPos = this.beacon.position.clone();
-          this.buoyCooldownUntil = performance.now() + 20000;
         }
         if (target > 0 && this.sectorCheckpoint) {
           this.spawnName = this.sectorCheckpoint.name;
