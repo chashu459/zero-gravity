@@ -1529,9 +1529,10 @@ export class App {
         } catch { /* map memory is best-effort */ }
         this.transitionCount += 1;
         this.lastTransition =
-          `#${this.transitionCount} sector ${this.sector} -> ${target} ` +
-          `dir (${dir.map((v) => v.toFixed(2)).join(', ')}) ` +
-          `${known ? 'known exit' : 'new sector'} (${this.multiplayer.connected ? 'online' : 'offline'})`;
+          `transition ${this.transitionCount}: sector ${this.sector} -> ${target} ` +
+          `(${known ? 'known exit' : 'new sector'}, ${this.multiplayer.connected ? 'online' : 'offline'}) ` +
+          `heading (${dir.map((v) => v.toFixed(2)).join(', ')}) ` +
+          `center (${(this.sectorOrigins[target] ?? [0, 0, 0]).map((v) => v.toFixed(0)).join(', ')})`;
         this.beaconPos = null;
         this.entryDir = dir;
         const fromSector = this.sector;
