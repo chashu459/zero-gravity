@@ -1488,7 +1488,7 @@ export class App {
         this.beacon.visible = false;
         this.beaconPos = null;
       }
-      if (distToBeacon < 26 && performance.now() > this.buoyCooldownUntil) {
+      if (distToBeacon < 26 && driftDist > 430 && performance.now() > this.buoyCooldownUntil) {
         // Resolve target by angle: a known exit within ~35 degrees
         // returns there; off-angle branches to a new sector.
         const vel = new THREE.Vector3(
