@@ -493,11 +493,13 @@ export function buildScene(): BuiltScene {
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 1.7, sizeAttenuation: false, vertexColors: true,
+      size: 2.3, sizeAttenuation: false, vertexColors: true,
       transparent: true, opacity: 0.95, depthWrite: false,
     }),
   );
   stars.name = 'stars';
+  stars.frustumCulled = false;
+  stars.renderOrder = -1;
   scene.add(stars);
   const exteriorLight = new THREE.PointLight(0xcfe4ff, 900, 160, 1.6);
   exteriorLight.position.set(-50, 30, -60);
