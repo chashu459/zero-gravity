@@ -370,7 +370,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.box(vec3(-20, -16, -30), vec3(14, 1, 1), STRUCTURE_COLOR);
 
   // Far derelict: 田-shaped frame station, found by drifting out.
-  const dx = -180, dy = 60, dz = -160;
+  const dx = -430, dy = 140, dz = -380;
   b.box(vec3(dx, dy + 14, dz), vec3(30, 1.4, 1.4), STRUCTURE_COLOR);
   b.box(vec3(dx, dy - 14, dz), vec3(30, 1.4, 1.4), STRUCTURE_COLOR);
   b.box(vec3(dx - 14, dy, dz), vec3(1.4, 30, 1.4), STRUCTURE_COLOR);
@@ -637,7 +637,7 @@ export function buildScene(): BuiltScene {
   exteriorLight.position.set(-50, 30, -60);
   scene.add(exteriorLight);
   const derelictLight = new THREE.PointLight(0xffd54f, 1200, 220, 1.5);
-  derelictLight.position.set(-252, 84, -224);
+  derelictLight.position.set(-602, 196, -532);
   scene.add(derelictLight);
   const sectorLight = new THREE.PointLight(0x9fd8ff, 1400, 260, 1.5);
   sectorLight.position.set(602, -80, 364);

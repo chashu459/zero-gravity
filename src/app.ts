@@ -247,7 +247,7 @@ export class App {
     this.rearCamera = createFirstPersonCamera(90);
 
     const shipBuoy = this.createBuoy();
-    shipBuoy.position.set(-252, 100, -224);
+    shipBuoy.position.set(-602, 212, -532);
     shipBuoy.name = 'sector-buoy';
     this.scene.add(shipBuoy);
     this.salvageObjects = new SalvageObjects(worldData.salvage);
@@ -1518,7 +1518,7 @@ export class App {
         }),
       );
       this.faintLight.add(core, halo);
-      this.faintLight.position.set(-252, 84, -224);
+      this.faintLight.position.set(-602, 196, -532);
       this.scene.add(this.faintLight);
     }
     if (this.faintLight) {
