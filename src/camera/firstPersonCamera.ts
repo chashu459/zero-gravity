@@ -14,7 +14,7 @@ import { playerBasis, type PlayerState } from '../player/playerState';
 
 export function createFirstPersonCamera(fieldOfViewDeg: number): THREE.PerspectiveCamera {
   // Far plane covers sector entry distance (190 m) and the star shell.
-  const camera = new THREE.PerspectiveCamera(fieldOfViewDeg, 1, 0.15, 950);
+  const camera = new THREE.PerspectiveCamera(fieldOfViewDeg, 1, 0.15, 1800);
   // Three.js cameras look down local -Z with local +Y toward the top of
   // the head — exactly the player-local convention, so the quaternion
   // transfers directly with no axis conversion.

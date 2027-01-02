@@ -414,7 +414,7 @@ export interface BuiltScene {
 export function buildScene(): BuiltScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05070c);
-  scene.fog = new THREE.Fog(0x05070c, 140, 900);
+  scene.fog = new THREE.Fog(0x05070c, 350, 1600);
 
   const environment = buildShipEnvironment();
   scene.add(environment.group);
