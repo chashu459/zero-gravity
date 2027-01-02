@@ -1308,6 +1308,12 @@ export class App {
       }
     }
     this.salvageObjects.update(frameDt);
+    const stars = this.scene.getObjectByName('stars');
+    if (stars) {
+      stars.position.set(
+        this.player.position.x, this.player.position.y, this.player.position.z,
+      );
+    }
     for (const piece of this.debris) {
       piece.velocity.multiplyScalar(Math.exp(-0.25 * frameDt));
       piece.mesh.position.addScaledVector(piece.velocity, frameDt);

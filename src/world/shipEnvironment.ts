@@ -466,7 +466,7 @@ export function buildScene(): BuiltScene {
   scene.add(dust);
 
   // Stars: far shell of points, visible outside (and through the airlock).
-  const starCount = 1600;
+  const starCount = 4200;
   const starPositions = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = rand() * Math.PI * 2;
@@ -478,10 +478,26 @@ export function buildScene(): BuiltScene {
   }
   const starGeometry = new THREE.BufferGeometry();
   starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const starColors = new Float32Array(starCount * 3);
+  const palette = [
+    [0.87, 0.92, 1], [1, 0.95, 0.85], [0.75, 0.85, 1], [1, 0.85, 0.7], [1, 1, 1],
+  ];
+  for (let i = 0; i < starCount; i++) {
+    const color = palette[Math.floor(rand() * palette.length)] ?? [1, 1, 1];
+    const brightness = 0.35 + rand() * 0.65;
+    starColors[i * 3] = (color[0] ?? 1) * brightness;
+    starColors[i * 3 + 1] = (color[1] ?? 1) * brightness;
+    starColors[i * 3 + 2] = (color[2] ?? 1) * brightness;
+  }
+  starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
   const stars = new THREE.Points(
     starGeometry,
-    new THREE.PointsMaterial({ color: 0xdfeaff, size: 1.6, sizeAttenuation: false }),
+    new THREE.PointsMaterial({
+      size: 1.7, sizeAttenuation: false, vertexColors: true,
+      transparent: true, opacity: 0.95, depthWrite: false,
+    }),
   );
+  stars.name = 'stars';
   scene.add(stars);
   const exteriorLight = new THREE.PointLight(0xcfe4ff, 900, 160, 1.6);
   exteriorLight.position.set(-50, 30, -60);
