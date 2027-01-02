@@ -149,6 +149,8 @@ export class App {
   private transitionStarted = 0;
   private transitionCount = 0;
   private lastTransition = 'none';
+  private shipLostAt = 0;
+  private signalVisible = false;
   private debris: Array<{
     mesh: THREE.Mesh;
     velocity: THREE.Vector3;
@@ -1152,6 +1154,15 @@ export class App {
     const driftDist = Math.hypot(
       this.player.position.x, this.player.position.y, this.player.position.z,
     );
+    // Faint signal: appears 15-20s after the ship is out of sight
+    // (beyond ~150m), not at a fixed distance.
+    if (driftDist > 150) {
+      if (this.shipLostAt === 0) this.shipLostAt = performance.now();
+      if (performance.now() - this.shipLostAt > 17000) this.signalVisible = true;
+    } else {
+      this.shipLostAt = 0;
+      this.signalVisible = false;
+    }
     // Drift transition: far from everything, a flashing light appears
     // ahead — whichever way you went. Reach it and space changes.
     if (driftDist > 360 && !this.beaconPos && !this.dead) {
@@ -1379,7 +1390,7 @@ export class App {
               },
             ]
           : []),
-        ...(Math.hypot(this.player.position.x, this.player.position.y, this.player.position.z) > 185
+        ...(this.signalVisible
           ? [
               {
                 id: -3,
