@@ -197,13 +197,26 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     .doorBlock(1, -8, [2, 5], [22, 25], 'ny')
     .carve([2, -14, 28], [5, -11, 36])
     .carve([0, -16, 36], [8, -8, 44])
+    // Dark maze, upper layer (y 1..4) + shafts from the main layer.
+    .carve([-28, 1, 25], [-8, 4, 28])
+    .carve([-28, 1, 37], [-8, 4, 40])
+    .carve([-28, 1, 25], [-25, 4, 40])
+    .carve([-16, 1, 25], [-13, 4, 40])
+    .carve([-27, -2, 25], [-24, 1, 28])
+    .carve([-15, -2, 37], [-12, 1, 40])
+    // Dark maze, lower layer (y -11..-8) + shafts down.
+    .carve([-26, -11, 28], [-10, -8, 31])
+    .carve([-26, -11, 40], [-10, -8, 43])
+    .carve([-26, -11, 28], [-23, -8, 43])
+    .carve([-25, -8, 28], [-22, -5, 31])
+    .carve([-13, -8, 40], [-10, -5, 43])
     // Exterior airlock: bore out of the airlock's west wall, opening
     // to space (door faces removed on the outer end).
     .carve([-20, 0, -34], [-16, 3, -31])
     .doorBlock(0, -20, [0, 3], [-34, -31], 'nx')
     // Hazard + dark wall typing for whole regions.
     .surfaceRegion([0, -8, 48], [12, 4, 72], 'hazard')
-    .surfaceRegion([-30, -5, 20], [-6, -2, 43], 'dark')
+    .surfaceRegion([-30, -11, 20], [-6, 4, 43], 'dark')
     // Surface walls: typed faces, texture + response from the wall.
     .surfaceBlock(2, -8, [-6, -1], [-5, 0], 'nz', 'bouncy')
     .surfaceBlock(0, 7, [-5, 0], [1, 6], 'px', 'bouncy')
