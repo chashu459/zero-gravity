@@ -517,10 +517,122 @@ export function buildScene(): BuiltScene {
       blending: THREE.AdditiveBlending,
     }),
   );
+  // Constellations: brighter pattern stars with faint connecting lines.
+  const sky = new THREE.Group();
+  sky.name = 'sky';
+  sky.add(stars);
+  const constellationDefs: [number, number][][] = [
+    [[0,0],[0.06,0.03],[0.12,0.02],[0.16,-0.04],[0.22,-0.02],[0.28,0.04]],
+    [[0,0],[0.05,-0.06],[0.11,-0.05],[0.15,0.02],[0.2,0.01]],
+    [[0,0.08],[0.04,0.02],[0.08,-0.05],[0.13,-0.02],[0.17,0.05],[0.21,0.03],[0.25,-0.03]],
+    [[0,0],[0.07,0.05],[0.13,0.03],[0.18,-0.03]],
+    [[0,-0.06],[0.06,0],[0.1,0.07],[0.16,0.04],[0.22,0.08]],
+  ];
+  for (const def of constellationDefs) {
+    const baseTheta = rand() * Math.PI * 2;
+    const basePhi = Math.acos(2 * rand() - 1);
+    const points: THREE.Vector3[] = [];
+    for (const [du, dv] of def) {
+      const theta = baseTheta + (du ?? 0);
+      const phi = Math.max(0.15, Math.min(Math.PI - 0.15, basePhi + (dv ?? 0)));
+      points.push(new THREE.Vector3(
+        375 * Math.sin(phi) * Math.cos(theta),
+        375 * Math.cos(phi),
+        375 * Math.sin(phi) * Math.sin(theta),
+      ));
+    }
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+    const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({
+      color: 0x5a7aa8, transparent: true, opacity: 0.35, fog: false,
+    }));
+    line.frustumCulled = false;
+    sky.add(line);
+    const brightGeo = new THREE.BufferGeometry().setFromPoints(points);
+    const bright = new THREE.Points(brightGeo, new THREE.PointsMaterial({
+      size: 7, sizeAttenuation: false, color: 0xeaf2ff,
+      map: new THREE.CanvasTexture(starCanvas),
+      transparent: true, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    bright.frustumCulled = false;
+    sky.add(bright);
+  }
+  // Distant planets: banded spheres on the sky shell.
+  const planetDefs: [number, number, number, number][] = [
+    [0.7, 1.1, 26, 0xc9a06a], [2.6, 2.0, 18, 0x7aa8c9],
+    [4.4, 0.8, 34, 0xa87a9a], [5.5, 2.4, 14, 0x8ac9a8],
+  ];
+  for (const [theta, phi, radius, color] of planetDefs) {
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 32, 24),
+      new THREE.MeshBasicMaterial({ color, fog: false }),
+    );
+    planet.position.set(
+      360 * Math.sin(phi) * Math.cos(theta),
+      360 * Math.cos(phi),
+      360 * Math.sin(phi) * Math.sin(theta),
+    );
+    const shade = new THREE.Mesh(
+      new THREE.SphereGeometry(radius * 1.01, 32, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x05070c, transparent: true, opacity: 0.55, fog: false,
+      }),
+    );
+    shade.position.copy(planet.position).multiplyScalar(0.995);
+    shade.position.x += radius * 0.55;
+    sky.add(planet, shade);
+    if (radius > 24) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(radius * 1.4, radius * 2.1, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0xd8c9a8, transparent: true, opacity: 0.4,
+          side: THREE.DoubleSide, fog: false,
+        }),
+      );
+      ring.position.copy(planet.position);
+      ring.rotation.set(1.1, 0.4, 0);
+      sky.add(ring);
+    }
+  }
+  // Nebulas: soft additive colour clouds.
+  const nebulaCanvas = document.createElement('canvas');
+  nebulaCanvas.width = 256;
+  nebulaCanvas.height = 256;
+  const nebCtx = nebulaCanvas.getContext('2d');
+  if (nebCtx) {
+    for (let i = 0; i < 26; i++) {
+      const x = 60 + rand() * 136;
+      const y = 60 + rand() * 136;
+      const r = 24 + rand() * 56;
+      const grad = nebCtx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'rgba(255,255,255,0.16)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      nebCtx.fillStyle = grad;
+      nebCtx.fillRect(0, 0, 256, 256);
+    }
+  }
+  const nebulaTexture = new THREE.CanvasTexture(nebulaCanvas);
+  const nebulaDefs: [number, number, number, number][] = [
+    [1.4, 1.5, 300, 0x6a4a9a], [3.8, 1.0, 240, 0x2a6a8a],
+    [5.9, 1.9, 340, 0x9a4a6a], [2.2, 2.6, 220, 0x3a7a6a],
+  ];
+  for (const [theta, phi, size, color] of nebulaDefs) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: nebulaTexture, color, transparent: true, opacity: 0.5,
+      depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    }));
+    sprite.position.set(
+      370 * Math.sin(phi) * Math.cos(theta),
+      370 * Math.cos(phi),
+      370 * Math.sin(phi) * Math.sin(theta),
+    );
+    sprite.scale.set(size, size * 0.7, 1);
+    sky.add(sprite);
+  }
   stars.name = 'stars';
   stars.frustumCulled = false;
   stars.renderOrder = -1;
-  scene.add(stars);
+  scene.add(sky);
   const exteriorLight = new THREE.PointLight(0xcfe4ff, 900, 160, 1.6);
   exteriorLight.position.set(-50, 30, -60);
   scene.add(exteriorLight);

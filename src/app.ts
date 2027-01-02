@@ -191,6 +191,7 @@ export class App {
   private signalVisible = false;
   private faintLight: THREE.Group | null = null;
   private buoyCooldownUntil = 0;
+  private shootingStars: { line: THREE.Line; life: number; velocity: THREE.Vector3 }[] = [];
   private debris: Array<{
     mesh: THREE.Mesh;
     velocity: THREE.Vector3;
@@ -1354,7 +1355,41 @@ export class App {
       }
     }
     this.salvageObjects.update(frameDt);
-    const stars = this.scene.getObjectByName('stars');
+    // Shooting stars: occasional streaks across the sky shell.
+    if (Math.random() < frameDt * 0.12 && this.shootingStars.length < 3) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const start = new THREE.Vector3(
+        this.player.position.x + 340 * Math.sin(phi) * Math.cos(theta),
+        this.player.position.y + 340 * Math.cos(phi),
+        this.player.position.z + 340 * Math.sin(phi) * Math.sin(theta),
+      );
+      const velocity = new THREE.Vector3(
+        Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5,
+      ).normalize().multiplyScalar(260);
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        start, start.clone().addScaledVector(velocity, -0.14),
+      ]);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.9, fog: false,
+      }));
+      line.frustumCulled = false;
+      this.scene.add(line);
+      this.shootingStars.push({ line, life: 0.9, velocity });
+    }
+    for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+      const star = this.shootingStars[i];
+      if (!star) continue;
+      star.life -= frameDt;
+      star.line.position.addScaledVector(star.velocity, frameDt);
+      (star.line.material as THREE.LineBasicMaterial).opacity =
+        Math.max(0, star.life / 0.9) * 0.9;
+      if (star.life <= 0) {
+        this.scene.remove(star.line);
+        this.shootingStars.splice(i, 1);
+      }
+    }
+    const stars = this.scene.getObjectByName('sky');
     if (stars) {
       stars.position.set(
         this.player.position.x, this.player.position.y, this.player.position.z,
