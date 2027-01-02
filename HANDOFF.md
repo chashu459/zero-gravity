@@ -153,3 +153,9 @@ Three-free and unit-tested (44 tests).
 - Flying outside the ship is fun: exterior flight could become part of the game.
 - Larger structure: fly around it, infiltrate, get out (heist loop). Or a different world flying around buildings.
 - Patrolling drones as guards (infiltration obstacles).
+
+## Parked: lattice universe (2027-01-02)
+Pre-seeded sector centers on an FCC ("triangular") lattice, invisible —
+no visible buoy markers; structure's own light is the only distant cue.
+Concern: wrong heading might miss everything. On hold; evaluating the
+current heading-created sector method first.

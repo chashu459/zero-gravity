@@ -490,7 +490,7 @@ export function buildScene(): BuiltScene {
   ];
   for (let i = 0; i < starCount; i++) {
     const color = palette[Math.floor(rand() * palette.length)] ?? [1, 1, 1];
-    const brightness = 0.35 + rand() * 0.65;
+    const brightness = 0.12 + rand() * 0.45;
     starColors[i * 3] = (color[0] ?? 1) * brightness;
     starColors[i * 3 + 1] = (color[1] ?? 1) * brightness;
     starColors[i * 3 + 2] = (color[2] ?? 1) * brightness;
@@ -499,7 +499,7 @@ export function buildScene(): BuiltScene {
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 3.2, sizeAttenuation: false, vertexColors: true,
+      size: 2.0, sizeAttenuation: false, vertexColors: true,
       transparent: false, depthWrite: false, depthTest: true, fog: false,
     }),
   );
