@@ -151,6 +151,7 @@ export class App {
   private lastTransition = 'none';
   private shipLostAt = 0;
   private signalVisible = false;
+  private faintLight: THREE.Group | null = null;
   private debris: Array<{
     mesh: THREE.Mesh;
     velocity: THREE.Vector3;
@@ -1157,6 +1158,28 @@ export class App {
     // Faint signal: appears at ~290m — roughly 15-20s of drift past
     // losing sight of the ship (~150m), as a distance not a timer.
     this.signalVisible = driftDist > 290;
+    if (this.signalVisible && !this.faintLight) {
+      this.faintLight = new THREE.Group();
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(1.4, 14, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.9 }),
+      );
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(4.5, 16, 12),
+        new THREE.MeshBasicMaterial({
+          color: 0xffd54f, transparent: true, opacity: 0.22,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }),
+      );
+      this.faintLight.add(core, halo);
+      this.faintLight.position.set(-252, 84, -224);
+      this.scene.add(this.faintLight);
+    }
+    if (this.faintLight) {
+      this.faintLight.visible = this.signalVisible;
+      const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 450);
+      this.faintLight.scale.setScalar(pulse);
+    }
     // Drift transition: far from everything, a flashing light appears
     // ahead — whichever way you went. Reach it and space changes.
     if (driftDist > 430 && !this.beaconPos && !this.dead) {
@@ -1381,16 +1404,6 @@ export class App {
                 name: '✦',
                 color: 0xffffff,
                 position: { x: this.beaconPos.x, y: this.beaconPos.y, z: this.beaconPos.z },
-              },
-            ]
-          : []),
-        ...(this.signalVisible
-          ? [
-              {
-                id: -3,
-                name: '📡 faint signal',
-                color: 0xffd54f,
-                position: { x: -252, y: 84, z: -224 },
               },
             ]
           : []),
