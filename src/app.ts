@@ -63,7 +63,8 @@ import { Hud } from './ui/hud';
 import { createDroneModel } from './world/droneModel';
 import { SalvageObjects } from './world/salvageObjects';
 import { SmokeTrails } from './world/trail';
-import { TimeTrial } from './world/timeTrial';
+import { TimeTrial, TRIAL_CHECKPOINTS } from './world/timeTrial';
+import { CheckpointSound } from './audio/checkpointSound';
 import { buildScene } from './world/shipEnvironment';
 import worldData from './world/worldData.json';
 
@@ -133,6 +134,8 @@ export class App {
   private readonly tractorBeams = new Map<string, THREE.Group>();
   private readonly smokeTrails = new SmokeTrails();
   private readonly timeTrial = new TimeTrial();
+  private readonly checkpointSound = new CheckpointSound();
+  private lastTrialIndex = -1;
   private ownColor = 0x9fd8ff;
   private spraying = false;
   private sprayCooldown = 0;
@@ -1006,6 +1009,15 @@ export class App {
         new THREE.Vector3(this.player.position.x, this.player.position.y, this.player.position.z),
         performance.now(),
       );
+      if (this.timeTrial.nextIndex !== this.lastTrialIndex) {
+        const volume = this.config.soundMuted ? 0 : this.config.soundVolume;
+        if (finished !== null) this.checkpointSound.finish(volume);
+        else if (this.lastTrialIndex === -1 && this.timeTrial.running)
+          this.checkpointSound.start(volume);
+        else if (this.timeTrial.running)
+          this.checkpointSound.checkpoint(this.timeTrial.nextIndex, volume);
+        this.lastTrialIndex = this.timeTrial.nextIndex;
+      }
       if (finished !== null) {
         this.multiplayer.sendTrialFinish(finished);
         this.gameHud.addChat('⏱', 0xffd54f, `Time trial finished: ${finished.toFixed(1)}s`, true);
@@ -1017,6 +1029,20 @@ export class App {
       this.config,
       this.camera.aspect,
       [
+        ...(this.timeTrial.running
+          ? [
+              {
+                id: -2,
+                name: `⏱ ${TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.name ?? 'ring'}`,
+                color: 0xffd54f,
+                position: {
+                  x: TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.position[0] ?? 0,
+                  y: TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.position[1] ?? 0,
+                  z: TRIAL_CHECKPOINTS[this.timeTrial.nextIndex]?.position[2] ?? 0,
+                },
+              },
+            ]
+          : []),
         ...(this.heldSalvage
           ? [
               {
