@@ -157,6 +157,7 @@ export class App {
   private prevIntent = { forward: 0, right: 0, head: 0, braking: false };
   private cameraKick = { x: 0, y: 0, z: 0 }; // local-space offset, decays
   private fovKick = 0;
+  private warpFov = 0;
   private readonly salvageObjects: SalvageObjects;
   private readonly multiplayer: MultiplayerClient;
   private readonly remoteDrones = new Map<number, RemoteDrone>();
@@ -1373,6 +1374,14 @@ export class App {
       }
     }
     this.salvageObjects.update(frameDt);
+    // Warp: FOV widens with open-space cruise speed.
+    {
+      const speed = Math.hypot(
+        this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
+      );
+      const target = Math.max(0, Math.min(1, (speed - 14) / 46)) * 20;
+      this.warpFov += (target - this.warpFov) * Math.min(1, frameDt * 2.2);
+    }
     // Shooting stars: occasional streaks across the sky shell.
     if (Math.random() < frameDt * 0.12 && this.shootingStars.length < 3) {
       const theta = Math.random() * Math.PI * 2;
@@ -1670,7 +1679,7 @@ export class App {
     syncCameraToPlayer(
       this.camera,
       this.player,
-      this.config.fieldOfView + this.fovKick,
+      this.config.fieldOfView + this.fovKick + this.warpFov,
       lookingBack,
     );
     if (this.cameraKick.x !== 0 || this.cameraKick.y !== 0 || this.cameraKick.z !== 0) {
