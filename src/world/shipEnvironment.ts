@@ -48,6 +48,7 @@ const scaleCollider = (collider: Collider): Collider =>
 export interface TestEnvironment {
   group: THREE.Group;
   colliders: readonly Collider[];
+  emptyCells: [number, number, number][];
 }
 
 /** Deterministic RNG so the environment is identical every run. */
@@ -392,7 +393,7 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
 
   b.finalize();
   b.group.scale.setScalar(SHIP_SCALE);
-  return { group: b.group, colliders: b.colliders.map(scaleCollider) };
+  return { group: b.group, colliders: b.colliders.map(scaleCollider), emptyCells: g.emptyCells() };
 }
 
 /**
@@ -444,12 +445,16 @@ export function buildScene(): BuiltScene {
   // Dust motes: tiny static points that make drift/rotation perceptible
   // even in open space. Concentrated in and around the central chamber.
   const rand = seededRandom(987654);
-  const dustCount = 900;
+  // Dust only inside carved rooms/tunnels — sampled from empty cells,
+  // so none drifts outside the hull or inside walls.
+  const cells = environment.emptyCells;
+  const dustCount = 2600;
   const positions = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
-    positions[i * 3] = (rand() - 0.5) * 34;
-    positions[i * 3 + 1] = (rand() - 0.5) * 34;
-    positions[i * 3 + 2] = (rand() - 0.5) * 34;
+    const cell = cells[Math.floor(rand() * cells.length)] ?? [0, 0, 0];
+    positions[i * 3] = (cell[0] + rand()) * SHIP_SCALE;
+    positions[i * 3 + 1] = (cell[1] + rand()) * SHIP_SCALE;
+    positions[i * 3 + 2] = (cell[2] + rand()) * SHIP_SCALE;
   }
   const dustGeometry = new THREE.BufferGeometry();
   dustGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -495,7 +500,7 @@ export function buildScene(): BuiltScene {
     starGeometry,
     new THREE.PointsMaterial({
       size: 3.2, sizeAttenuation: false, vertexColors: true,
-      transparent: false, depthWrite: false, depthTest: true,
+      transparent: false, depthWrite: false, depthTest: true, fog: false,
     }),
   );
   stars.name = 'stars';

@@ -122,6 +122,13 @@ export class GridBuilder {
   /** Generate wall panels + colliders into the world builder.
    * Coplanar adjacent panels merge into rectangles (greedy), so a big
    * flat wall is one panel/collider, not one per cell. */
+  emptyCells(): [number, number, number][] {
+    return [...this.empty].map((cellKey) => {
+      const [x = 0, y = 0, z = 0] = cellKey.split(',').map(Number);
+      return [x, y, z] as [number, number, number];
+    });
+  }
+
   build(b: WorldBuilder): void {
     // plane key -> set of "u,v" cells needing a panel
     const planes = new Map<string, { face: FaceId; axis: AxisIndex; sign: 1 | -1; coord: number; surface: SurfaceType; cells: Set<string> }>();
