@@ -398,6 +398,9 @@ export class App {
         this.config.paintColor = palette[(index + 1) % palette.length] ?? 0;
         saveMovementConfig(this.config);
       }
+      if (event.code === 'KeyM') {
+        this.toggleSectorMap();
+      }
       if (event.code === 'Enter' && !this.gameHud.chatOpen) {
         event.preventDefault();
         this.gameHud.openChat();
@@ -948,6 +951,99 @@ export class App {
   private clearDebris(): void {
     for (const piece of this.debris) this.scene.remove(piece.mesh);
     this.debris = [];
+  }
+
+  private sectorMapEl: HTMLDivElement | null = null;
+
+  private toggleSectorMap(): void {
+    if (!this.sectorMapEl) {
+      this.sectorMapEl = document.createElement('div');
+      this.sectorMapEl.id = 'sector-map';
+      this.sectorMapEl.innerHTML =
+        '<div class="sector-map-title">Sector map — top view (X/Z), dot size = height (Y). M to close.</div>' +
+        '<canvas width="720" height="520"></canvas>';
+      document.body.appendChild(this.sectorMapEl);
+    }
+    const showing = this.sectorMapEl.style.display !== 'none' && this.sectorMapEl.style.display !== '';
+    this.sectorMapEl.style.display = showing ? 'none' : 'block';
+    if (!showing) this.drawSectorMap();
+  }
+
+  private drawSectorMap(): void {
+    const canvas = this.sectorMapEl?.querySelector('canvas');
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const origins = Object.entries(this.sectorOrigins).map(([id, origin]) => ({
+      id: Number(id), origin,
+    }));
+    const points = [
+      ...origins.map((entry) => entry.origin),
+      [this.player.position.x, this.player.position.y, this.player.position.z] as [number, number, number],
+    ];
+    const minX = Math.min(...points.map((p) => p[0])) - 200;
+    const maxX = Math.max(...points.map((p) => p[0])) + 200;
+    const minZ = Math.min(...points.map((p) => p[2])) - 200;
+    const maxZ = Math.max(...points.map((p) => p[2])) + 200;
+    const scale = Math.min(
+      canvas.width / Math.max(1, maxX - minX),
+      canvas.height / Math.max(1, maxZ - minZ),
+    );
+    const project = (p: [number, number, number]): [number, number] => [
+      (p[0] - minX) * scale,
+      (p[2] - minZ) * scale,
+    ];
+    // Exit lines.
+    ctx.strokeStyle = 'rgba(159,216,255,0.55)';
+    ctx.lineWidth = 1.5;
+    for (const [fromText, exits] of Object.entries(this.sectorExits)) {
+      const from = this.sectorOrigins[Number(fromText)];
+      if (!from) continue;
+      for (const exit of exits) {
+        const to = this.sectorOrigins[exit.target];
+        if (!to) continue;
+        const [x1, y1] = project(from);
+        const [x2, y2] = project(to);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+    }
+    // Sector nodes.
+    for (const { id, origin } of origins) {
+      const [x, y] = project(origin);
+      const radius = 7 + Math.max(0, Math.min(10, (origin[1] + 500) / 100));
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = id === this.sector ? '#66ff88' : id === 0 ? '#ffd54f' : '#9fd8ff';
+      ctx.fill();
+      ctx.fillStyle = '#eef3f8';
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.fillText(
+        id === 0 ? 'Ship' : `Sector ${id}`,
+        x + radius + 4,
+        y + 4,
+      );
+      ctx.fillStyle = 'rgba(238,243,248,0.65)';
+      ctx.fillText(
+        `(${origin.map((v) => v.toFixed(0)).join(', ')})`,
+        x + radius + 4,
+        y + 19,
+      );
+    }
+    // Player.
+    const [px, py] = project([
+      this.player.position.x, this.player.position.y, this.player.position.z,
+    ]);
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff5252';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = '#eef3f8';
+    ctx.fillText('you', px + 8, py + 4);
   }
 
   private buildSector(index: number): void {
