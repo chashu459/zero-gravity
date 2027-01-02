@@ -496,11 +496,25 @@ export function buildScene(): BuiltScene {
     starColors[i * 3 + 2] = (color[2] ?? 1) * brightness;
   }
   starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+  const starCanvas = document.createElement('canvas');
+  starCanvas.width = 64;
+  starCanvas.height = 64;
+  const starCtx = starCanvas.getContext('2d');
+  if (starCtx) {
+    const gradient = starCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    starCtx.fillStyle = gradient;
+    starCtx.fillRect(0, 0, 64, 64);
+  }
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 2.0, sizeAttenuation: false, vertexColors: true,
-      transparent: false, depthWrite: false, depthTest: true, fog: false,
+      size: 5, sizeAttenuation: false, vertexColors: true,
+      map: new THREE.CanvasTexture(starCanvas),
+      transparent: true, depthWrite: false, depthTest: true, fog: false,
+      blending: THREE.AdditiveBlending,
     }),
   );
   stars.name = 'stars';
