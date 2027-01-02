@@ -69,7 +69,7 @@ export class TimeTrial {
     const arrowCount = Math.floor(curve.getLength() / 2.2);
     for (let i = 0; i < arrowCount; i++) {
       const u = (i + 0.5) / arrowCount;
-      const routeIndex = curve.getUtoTmapping(u) * (route.length - 1);
+      const routeIndex = curve.getUtoTmapping(u, curve.getLength() * u) * (route.length - 1);
       const leg = ROUTE_CHECKPOINT_INDEX.findIndex((index) => index > routeIndex) - 1;
       this.arrowData.push({
         position: curve.getPointAt(u),
