@@ -86,6 +86,7 @@ export class TimeTrial {
     // Highlight next target (or start pad when idle).
     const targetIndex = this.running ? this.nextIndex : 0;
     this.rings.forEach((ring, index) => {
+      ring.visible = this.running || index === 0;
       const material = ring.material as THREE.MeshBasicMaterial;
       const active = index === targetIndex;
       material.opacity = active ? 0.65 + 0.35 * Math.sin(now / 180) : 0.22;
@@ -108,7 +109,8 @@ export class TimeTrial {
         colors.setXYZ(i, r, g, b);
       }
       colors.needsUpdate = true;
-      (this.pathPoints.material as THREE.PointsMaterial).opacity = this.running ? 0.9 : 0.35;
+      (this.pathPoints.material as THREE.PointsMaterial).opacity = 0.9;
+      this.pathPoints.visible = this.running;
     }
 
     const target = TRIAL_CHECKPOINTS[targetIndex];
