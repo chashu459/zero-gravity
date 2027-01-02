@@ -405,7 +405,7 @@ export function buildScene(): BuiltScene {
   const environment = buildShipEnvironment();
   scene.add(environment.group);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.38));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.32));
 
   // Kept few on purpose: in a forward renderer every point light is
   // evaluated for every fragment. Ambient fill + unlit accent trim carry
@@ -423,7 +423,7 @@ export function buildScene(): BuiltScene {
     [38, 18, 46],
   ];
   for (const [x, y, z] of lightPositions) {
-    const light = new THREE.PointLight(0xfff2e0, 700, 42, 2);
+    const light = new THREE.PointLight(0xfff2e0, 620, 34, 2);
     light.position.set(x * SHIP_SCALE, y * SHIP_SCALE, z * SHIP_SCALE);
     scene.add(light);
   }

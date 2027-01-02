@@ -162,7 +162,7 @@ export class App {
   private fpsEma = 60;
   private worstFrameMs = 0;
   private readonly paintGroup = new THREE.Group();
-  private readonly headlamp = new THREE.SpotLight(0xfff2e0, 60, 30, 0.7, 0.5, 1.2);
+  private readonly headlamp = new THREE.SpotLight(0xfff2e0, 26, 24, 0.62, 0.65, 1.6);
 
   private accumulator = 0;
   private lastFrameTime = performance.now();
