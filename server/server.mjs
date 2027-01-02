@@ -516,7 +516,7 @@ wss.on('connection', (ws) => {
         const dir = Array.isArray(message.dir) ? message.dir : [1, 0, 0];
         const len = Math.hypot(dir[0] ?? 1, dir[1] ?? 0, dir[2] ?? 0) || 1;
         const d = [(dir[0] ?? 1) / len, (dir[1] ?? 0) / len, (dir[2] ?? 0) / len];
-        if (dist > 400 && !player.dead && target !== current) {
+        if (dist > 250 && !player.dead && target !== current) {
           if (Array.isArray(message.origin)) {
             sectorOrigins.set(target, message.origin);
             sectorColliderCache.delete(target);

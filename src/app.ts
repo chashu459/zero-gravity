@@ -1486,7 +1486,7 @@ export class App {
     }
     // Drift transition: far enough from the sector, streaming swaps
     // in the next one. No spawned object, no message.
-    if (driftDist > 560 && !this.dead && performance.now() > this.buoyCooldownUntil) {
+    if (driftDist > 320 && !this.dead && performance.now() > this.buoyCooldownUntil) {
       {
         // Resolve target by angle: a known exit within ~35 degrees
         // returns there; off-angle branches to a new sector.
