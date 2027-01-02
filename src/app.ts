@@ -1154,18 +1154,12 @@ export class App {
     const driftDist = Math.hypot(
       this.player.position.x, this.player.position.y, this.player.position.z,
     );
-    // Faint signal: appears 15-20s after the ship is out of sight
-    // (beyond ~150m), not at a fixed distance.
-    if (driftDist > 150) {
-      if (this.shipLostAt === 0) this.shipLostAt = performance.now();
-      if (performance.now() - this.shipLostAt > 17000) this.signalVisible = true;
-    } else {
-      this.shipLostAt = 0;
-      this.signalVisible = false;
-    }
+    // Faint signal: appears at ~290m — roughly 15-20s of drift past
+    // losing sight of the ship (~150m), as a distance not a timer.
+    this.signalVisible = driftDist > 290;
     // Drift transition: far from everything, a flashing light appears
     // ahead — whichever way you went. Reach it and space changes.
-    if (driftDist > 360 && !this.beaconPos && !this.dead) {
+    if (driftDist > 430 && !this.beaconPos && !this.dead) {
       const vel = new THREE.Vector3(
         this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
       );

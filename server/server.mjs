@@ -481,7 +481,7 @@ wss.on('connection', (ws) => {
       }
       case 'sectorTransition': {
         const pos = player.state.position;
-        if (Math.hypot(pos.x, pos.y, pos.z) > 330 && !player.dead) {
+        if (Math.hypot(pos.x, pos.y, pos.z) > 400 && !player.dead) {
           player.state.position = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
           player.state.velocity = { x: 2, y: 0, z: 0 };
           player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
