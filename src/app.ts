@@ -100,6 +100,33 @@ const tmpVecB = new THREE.Vector3();
 const paintGeometry = new THREE.CircleGeometry(0.08, 12);
 const paintMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
+function snapDirection60(dir: THREE.Vector3): THREE.Vector3 {
+  let best = new THREE.Vector3(1, 0, 0);
+  let bestDot = -Infinity;
+  for (let az = 0; az < 360; az += 60) {
+    for (let el = -60; el <= 60; el += 60) {
+      const azRad = (az * Math.PI) / 180;
+      const elRad = (el * Math.PI) / 180;
+      const candidate = new THREE.Vector3(
+        Math.cos(elRad) * Math.cos(azRad),
+        Math.sin(elRad),
+        Math.cos(elRad) * Math.sin(azRad),
+      );
+      const dot = candidate.dot(dir);
+      if (dot > bestDot) {
+        bestDot = dot;
+        best = candidate;
+      }
+    }
+  }
+  // Poles.
+  for (const pole of [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0)]) {
+    const dot = pole.dot(dir);
+    if (dot > bestDot) best = pole;
+  }
+  return best.normalize();
+}
+
 export class App {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
@@ -1358,7 +1385,10 @@ export class App {
           this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
         );
         const dirVec = vel.lengthSq() > 0.5 ? vel.normalize() : new THREE.Vector3(1, 0, 0);
-        const dir: [number, number, number] = [dirVec.x, dirVec.y, dirVec.z];
+        // Relativity: exits snap to 60-degree directions, so sectors
+        // sit at fixed angles relative to each other.
+        const snapped = snapDirection60(dirVec);
+        const dir: [number, number, number] = [snapped.x, snapped.y, snapped.z];
         const exits = this.sectorExits[this.sector] ?? [];
         const known = exits.find(
           (exit) => exit.dir[0] * dir[0] + exit.dir[1] * dir[1] + exit.dir[2] * dir[2] > 0.82,
