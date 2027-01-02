@@ -7,6 +7,12 @@
 import * as THREE from 'three';
 import type { SalvageObjectState } from '../net/multiplayer';
 import { vec3, type Vec3 } from '../core/vec3';
+import {
+  resolveCollisions,
+  DEFAULT_COLLISION_OPTIONS,
+  type Collider,
+} from '../physics/colliders';
+import { gravityAcceleration, type GravityNode } from '../physics/gravity';
 
 const SALVAGE_COLORS = [0xffd54f, 0x7fd8ff, 0xa5d6a7, 0xffab91, 0xce93d8];
 
@@ -18,6 +24,7 @@ interface SalvageVisual {
   name: string;
   spinAxis: THREE.Vector3;
   spinSpeed: number;
+  velocity: THREE.Vector3;
 }
 
 export class SalvageObjects {
@@ -67,6 +74,7 @@ export class SalvageObjects {
           Math.sin(index * 0.9),
         ).normalize(),
         spinSpeed: 0.25 + (index % 5) * 0.07,
+        velocity: new THREE.Vector3(),
       });
     });
   }
@@ -130,6 +138,75 @@ export class SalvageObjects {
       }
     }
     return best;
+  }
+
+  /**
+   * Offline simulation: gravity, spring tow for the held item, wall
+   * collision, deposit detection. Returns names collected this step.
+   */
+  simulateOffline(
+    dt: number,
+    colliders: readonly Collider[],
+    gravityNodes: readonly GravityNode[],
+    heldId: string | null,
+    heldTarget: Vec3 | null,
+    deposit: { position: readonly number[]; radius: number },
+  ): string[] {
+    const collectedNow: string[] = [];
+    const steps = Math.max(1, Math.ceil(dt / (1 / 60)));
+    const stepDt = dt / steps;
+    for (let step = 0; step < steps; step++) {
+      for (const [id, visual] of this.visuals) {
+        if (visual.collected) continue;
+        const pos = visual.group.position;
+        if (id === heldId && heldTarget) {
+          const accel = new THREE.Vector3(
+            heldTarget.x - pos.x,
+            heldTarget.y - pos.y,
+            heldTarget.z - pos.z,
+          )
+            .multiplyScalar(14)
+            .addScaledVector(visual.velocity, -5);
+          visual.velocity.addScaledVector(accel, stepDt);
+        } else {
+          for (const node of gravityNodes) {
+            const a = gravityAcceleration(vec3(pos.x, pos.y, pos.z), node);
+            visual.velocity.x += a.x * stepDt;
+            visual.velocity.y += a.y * stepDt;
+            visual.velocity.z += a.z * stepDt;
+          }
+        }
+        if (visual.velocity.length() > 18) visual.velocity.setLength(18);
+        pos.addScaledVector(visual.velocity, stepDt);
+        const result = resolveCollisions(
+          vec3(pos.x, pos.y, pos.z),
+          vec3(visual.velocity.x, visual.velocity.y, visual.velocity.z),
+          0.4,
+          colliders,
+          { ...DEFAULT_COLLISION_OPTIONS, dt: stepDt },
+        );
+        pos.set(result.position.x, result.position.y, result.position.z);
+        visual.velocity.set(result.velocity.x, result.velocity.y, result.velocity.z);
+        visual.target.copy(pos);
+        const [dx = 0, dy = 0, dz = 0] = deposit.position;
+        if (Math.hypot(pos.x - dx, pos.y - dy, pos.z - dz) < deposit.radius) {
+          visual.collected = true;
+          visual.group.visible = false;
+          collectedNow.push(visual.name);
+        }
+      }
+    }
+    return collectedNow;
+  }
+
+  collectedCount(): number {
+    let count = 0;
+    for (const visual of this.visuals.values()) if (visual.collected) count++;
+    return count;
+  }
+
+  totalCount(): number {
+    return this.visuals.size;
   }
 
   /** Offline fallback: tow target set locally (server normally owns it). */

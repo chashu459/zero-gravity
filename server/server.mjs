@@ -919,8 +919,14 @@ setInterval(() => {
     }
     const speed = Math.hypot(...item.velocity);
     if (speed > 18) item.velocity = item.velocity.map((v) => (v / speed) * 18);
-    item.position = item.position.map((v, axis) => v + item.velocity[axis] * TICK_DT);
-    collideSalvage(item, TICK_DT, holder.config.salvageBounceScale ?? 1);
+    // Substep so a fast tow can't tunnel through a thin wall panel.
+    const subSteps = Math.max(1, Math.ceil((speed * TICK_DT) / 0.07));
+    for (let i = 0; i < subSteps; i++) {
+      item.position = item.position.map(
+        (v, axis) => v + (item.velocity[axis] * TICK_DT) / subSteps,
+      );
+      collideSalvage(item, TICK_DT / subSteps, holder.config.salvageBounceScale ?? 1);
+    }
     checkDeposit(item, holder.name);
   }
 

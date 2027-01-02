@@ -947,13 +947,32 @@ export class App {
       }
     });
 
-    if (this.heldSalvage && !this.multiplayer.connected) {
+    if (!this.multiplayer.connected) {
       const basis = orientationBasis(this.player.orientation);
-      this.salvageObjects.setLocalTarget(this.heldSalvage.id, {
-        x: this.player.position.x + basis.forward.x * 2.6,
-        y: this.player.position.y + basis.forward.y * 2.6,
-        z: this.player.position.z + basis.forward.z * 2.6,
-      });
+      const collected = this.salvageObjects.simulateOffline(
+        frameDt,
+        this.colliders,
+        this.gravityNodes(),
+        this.heldSalvage?.id ?? null,
+        this.heldSalvage
+          ? {
+              x: this.player.position.x + basis.forward.x * 2.6,
+              y: this.player.position.y + basis.forward.y * 2.6,
+              z: this.player.position.z + basis.forward.z * 2.6,
+            }
+          : null,
+        worldData.depositZone,
+      );
+      for (const name of collected) {
+        this.gameHud.addChat('Ship', 0xffd54f, `You deposited ${name}`, true);
+        if (this.heldSalvage?.name === name) this.heldSalvage = null;
+      }
+      if (collected.length > 0) {
+        this.gameHud.setObjective(
+          this.salvageObjects.collectedCount(),
+          this.salvageObjects.totalCount(),
+        );
+      }
     }
     this.salvageObjects.update(frameDt);
     this.updateTractorBeams();
