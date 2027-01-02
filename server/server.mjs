@@ -479,6 +479,19 @@ wss.on('connection', (ws) => {
         player.config = sanitizeConfig(message.config);
         break;
       }
+      case 'setSpawn': {
+        const checkpoint = SPAWN_CHECKPOINTS.find((c) => c.id === message.id);
+        if (checkpoint && !player.dead) {
+          const [cx, cy, cz] = checkpoint.position;
+          const pos = player.state.position;
+          if (Math.hypot(pos.x - cx, pos.y - cy, pos.z - cz) < 4) {
+            player.spawnPoint = { x: cx, y: cy, z: cz };
+            player.spawnName = checkpoint.name;
+            send(player, { type: 'checkpointSet', name: checkpoint.name });
+          }
+        }
+        break;
+      }
       case 'resetPlayer': {
         player.state.position = player.spawnPoint
           ? { ...player.spawnPoint }
@@ -779,6 +792,15 @@ setInterval(() => {
       strength: node.strength,
       radius: node.radius,
     }));
+    if (player.dead) {
+      const damp = Math.exp(-2.5 * TICK_DT);
+      player.state.velocity.x *= damp;
+      player.state.velocity.y *= damp;
+      player.state.velocity.z *= damp;
+      if (Math.hypot(player.state.velocity.x, player.state.velocity.y, player.state.velocity.z) < 0.08) {
+        player.state.velocity = { x: 0, y: 0, z: 0 };
+      }
+    }
     const event = stepMovement(
       player.state,
       intent,
@@ -789,7 +811,7 @@ setInterval(() => {
       1,
     );
     if (event) {
-      send(player, { type: 'collision', surface: event.surface, impactSpeed: event.impactSpeed });
+      if (!player.dead) send(player, { type: 'collision', surface: event.surface, impactSpeed: event.impactSpeed });
       if (event.surface === 'hazard' && !player.dead) {
         player.dead = true;
         const pos = player.state.position;
@@ -806,21 +828,6 @@ setInterval(() => {
     }
   }
 
-  // Spawn checkpoints: touching one sets your respawn point.
-  for (const player of players.values()) {
-    if (player.dead) continue;
-    for (const checkpoint of SPAWN_CHECKPOINTS) {
-      if (player.spawnName === checkpoint.name) continue;
-      const [cx, cy, cz] = checkpoint.position;
-      const pos = player.state.position;
-      if (Math.hypot(pos.x - cx, pos.y - cy, pos.z - cz) < 2.4) {
-        player.spawnPoint = { x: cx, y: cy, z: cz };
-        player.spawnName = checkpoint.name;
-        send(player, { type: 'checkpointSet', name: checkpoint.name });
-      }
-    }
-  }
-
   // Drone-vs-drone momentum, resolved once per pair on the server.
   const list = [...players.values()];
   for (let i = 0; i < list.length; i++) {
@@ -828,6 +835,7 @@ setInterval(() => {
       const a = list[i];
       const b = list[j];
       if (a.holdingDrone === b.id || b.holdingDrone === a.id) continue;
+      if (a.dead || b.dead) continue;
       const result = collideWithDrones(
         a.state.position,
         a.state.velocity,

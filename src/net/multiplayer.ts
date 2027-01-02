@@ -222,6 +222,10 @@ export class MultiplayerClient {
     this.send({ type: 'config', config });
   }
 
+  setSpawn(id: string): void {
+    this.send({ type: 'setSpawn', id });
+  }
+
   resetPlayer(): void {
     this.send({ type: 'resetPlayer' });
   }

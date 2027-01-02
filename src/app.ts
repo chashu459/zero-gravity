@@ -104,6 +104,8 @@ export class App {
   private readonly rearCamera: THREE.PerspectiveCamera;
   private readonly colliders: ReturnType<typeof buildScene>['colliders'];
   private readonly gravityNodeGroup: THREE.Group;
+  private readonly checkpointBeacons: Map<string, THREE.Mesh>;
+  private nearCheckpoint: { id: string; name: string } | null = null;
   private readonly config: MovementConfig;
   private bindings: KeyBindings;
   private readonly player: PlayerState;
@@ -172,6 +174,7 @@ export class App {
     this.scene = built.scene;
     this.colliders = built.colliders;
     this.gravityNodeGroup = built.gravityNodeGroup;
+    this.checkpointBeacons = built.checkpointBeacons;
     this.camera = createFirstPersonCamera(this.config.fieldOfView);
     this.rearCamera = createFirstPersonCamera(90);
 
@@ -264,6 +267,29 @@ export class App {
         if (this.heldSalvage || this.heldDrone) this.releaseHeld();
         else if (this.nearestDrone) this.startDragDrone(this.nearestDrone, false);
         else if (this.nearestSalvage) this.startDrag(this.nearestSalvage, false);
+        else if (this.nearCheckpoint && this.nearCheckpoint.name !== this.spawnName) {
+          if (this.multiplayer.connected) {
+            this.multiplayer.setSpawn(this.nearCheckpoint.id);
+          } else {
+            const checkpoint = worldData.spawnCheckpoints.find(
+              (c) => c.id === this.nearCheckpoint?.id,
+            );
+            if (checkpoint) {
+              this.spawnName = checkpoint.name;
+              this.spawnPoint = {
+                x: checkpoint.position[0] ?? 0,
+                y: checkpoint.position[1] ?? 0,
+                z: checkpoint.position[2] ?? 0,
+              };
+              this.gameHud.setSpawn(checkpoint.name);
+              this.gameHud.addChat('Ship', 0x4fc3f7, `Spawn set: ${checkpoint.name} — R respawns here`, true);
+              for (const [beaconName, beacon] of this.checkpointBeacons) {
+                const material = beacon.material as THREE.MeshBasicMaterial;
+                material.color.set(beaconName === checkpoint.name ? 0x66ff88 : 0xbfe3ff);
+              }
+            }
+          }
+        }
       },
       onPointerLockChange: (locked) => {
         this.hud.setPointerLocked(locked);
@@ -373,8 +399,13 @@ export class App {
       },
       onCheckpointSet: (name) => {
         this.spawnName = name;
-        this.gameHud.addChat('Ship', 0x4fc3f7, `Spawn checkpoint set: ${name} (R respawns here)`, true);
+        this.gameHud.setSpawn(name);
+        this.gameHud.addChat('Ship', 0x4fc3f7, `Spawn set: ${name} — R respawns here`, true);
         this.checkpointSound.checkpoint(3, this.config.soundMuted ? 0 : this.config.soundVolume);
+        for (const [beaconName, beacon] of this.checkpointBeacons) {
+          const material = beacon.material as THREE.MeshBasicMaterial;
+          material.color.set(beaconName === name ? 0x66ff88 : 0xbfe3ff);
+        }
       },
       onDestroyed: () => {
         this.dead = true;
@@ -417,6 +448,7 @@ export class App {
         });
       },
       onCollision: (surface, impactSpeed) => {
+        if (this.dead) return;
         this.collisionSound.play({
           surface: surface as 'panel' | 'bouncy' | 'padded' | 'boost',
           impactSpeed,
@@ -860,7 +892,19 @@ export class App {
       this.input.consumeMouseDelta();
     }
 
-    const intent = locked ? this.input.intent() : NEUTRAL_INTENT;
+    const intent = locked && !this.dead ? this.input.intent() : NEUTRAL_INTENT;
+    if (this.dead && !this.multiplayer.connected) {
+      // Wreck settles instead of bouncing between walls forever.
+      const damp = Math.exp(-2.5 * frameDt);
+      this.player.velocity = {
+        x: this.player.velocity.x * damp,
+        y: this.player.velocity.y * damp,
+        z: this.player.velocity.z * damp,
+      };
+      if (Math.hypot(this.player.velocity.x, this.player.velocity.y, this.player.velocity.z) < 0.08) {
+        this.player.velocity = { x: 0, y: 0, z: 0 };
+      }
+    }
     this.updateThrustFeedback(intent, frameDt);
     if (this.multiplayer.connected) {
       // Authoritative: server simulates; we send intent + look orientation
@@ -916,7 +960,7 @@ export class App {
         this.accumulator -= FIXED_TIMESTEP;
         steps++;
       }
-      if (strongestEvent && locked) this.collisionSound.play(strongestEvent);
+      if (strongestEvent && locked && !this.dead) this.collisionSound.play(strongestEvent);
       if (strongestEvent?.surface === 'hazard' && !this.dead) {
         this.dead = true;
         document.querySelector('#death-banner')?.classList.remove('hidden');
@@ -1030,8 +1074,22 @@ export class App {
     if (nearestDrone && nearestDrone.dist > salvageDist) nearestDrone = null;
     this.nearestDrone = nearestDrone ? { id: nearestDrone.id, name: nearestDrone.name } : null;
     if (this.nearestDrone) this.nearestSalvage = null;
+    this.nearCheckpoint = null;
+    if (!this.dead) {
+      for (const checkpoint of worldData.spawnCheckpoints) {
+        const [cx = 0, cy = 0, cz = 0] = checkpoint.position;
+        if (Math.hypot(this.player.position.x - cx, this.player.position.y - cy, this.player.position.z - cz) < 3.2) {
+          this.nearCheckpoint = { id: checkpoint.id, name: checkpoint.name };
+          break;
+        }
+      }
+    }
     this.gameHud.setPrompt(
-      this.heldDrone
+      this.nearCheckpoint && !this.heldSalvage && !this.heldDrone
+        ? this.nearCheckpoint.name === this.spawnName
+          ? `✓ Spawn checkpoint: ${this.nearCheckpoint.name} (active — you respawn here)`
+          : `F — set spawn to ${this.nearCheckpoint.name} checkpoint`
+        : this.heldDrone
         ? `Dragging ${this.heldDrone.name} — they're vulnerable, release to let go`
         : this.heldSalvage
           ? `Dragging ${this.heldSalvage.name} — tow it into the green DEPOSIT ring in the cargo bay, release to drop`
@@ -1161,17 +1219,6 @@ export class App {
         this.gameHud.addChat('⏱', 0xffd54f, `Time trial finished: ${finished.toFixed(1)}s`, true);
       }
       this.gameHud.setTrial(this.timeTrial.hudText(performance.now()));
-      if (!this.multiplayer.connected && !this.dead) {
-        for (const checkpoint of worldData.spawnCheckpoints) {
-          if (this.spawnName === checkpoint.name) continue;
-          const [cx = 0, cy = 0, cz = 0] = checkpoint.position;
-          if (Math.hypot(this.player.position.x - cx, this.player.position.y - cy, this.player.position.z - cz) < 2.4) {
-            this.spawnName = checkpoint.name;
-            this.spawnPoint = { x: cx, y: cy, z: cz };
-            this.gameHud.addChat('Ship', 0x4fc3f7, `Spawn checkpoint set: ${checkpoint.name} (R respawns here)`, true);
-          }
-        }
-      }
     }
     this.hud.updateTrackers(
       this.player,

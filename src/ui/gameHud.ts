@@ -33,6 +33,7 @@ export class GameHud {
     container.innerHTML = `
       <div id="objective"></div>
       <div id="trial"></div>
+      <div id="spawn-status">Spawn: Cargo Bay (default)</div>
       <div id="death-banner" class="hidden">💥 DRONE DESTROYED — press R to respawn</div>
       <div id="player-list"></div>
       <div id="interact-prompt" class="hidden"></div>
@@ -105,6 +106,11 @@ export class GameHud {
       this.chatLogEl.firstChild?.remove();
     }
     this.chatLogEl.scrollTop = this.chatLogEl.scrollHeight;
+  }
+
+  setSpawn(name: string | null): void {
+    const el = document.querySelector('#spawn-status');
+    if (el) el.textContent = name ? `Spawn: ${name}` : 'Spawn: Cargo Bay (default)';
   }
 
   setPrompt(text: string | null): void {

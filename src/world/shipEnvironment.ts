@@ -356,6 +356,7 @@ export interface BuiltScene {
   colliders: readonly Collider[];
   /** Animated gravity-node visual (rotate each frame). */
   gravityNodeGroup: THREE.Group;
+  checkpointBeacons: Map<string, THREE.Mesh>;
 }
 
 export function buildScene(): BuiltScene {
@@ -440,6 +441,7 @@ export function buildScene(): BuiltScene {
   gravityNodeGroup.add(nodeLight);
   scene.add(gravityNodeGroup);
 
+  const checkpointBeacons = new Map<string, THREE.Mesh>();
   // Spawn checkpoint beacons: white-blue orb + ring.
   for (const checkpoint of worldData.spawnCheckpoints) {
     const beacon = new THREE.Mesh(
@@ -468,6 +470,7 @@ export function buildScene(): BuiltScene {
       }),
     );
     beacon.add(halo);
+    checkpointBeacons.set(checkpoint.name, beacon);
     scene.add(beacon);
   }
 
@@ -507,7 +510,7 @@ export function buildScene(): BuiltScene {
       surface: 'bouncy' as const,
     })),
   ];
-  return { scene, colliders, gravityNodeGroup };
+  return { scene, colliders, gravityNodeGroup, checkpointBeacons };
 }
 
 
