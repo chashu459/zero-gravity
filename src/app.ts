@@ -1446,22 +1446,30 @@ export class App {
         this.beaconPos = null;
         this.beacon.visible = false;
         this.entryDir = dir;
+        const fromSector = this.sector;
         this.buildSector(target);
         const dest = this.sectorOrigins[target] ?? sectorOrigin(target);
+        // Preserve lateral offset: you enter on your own line, which
+        // may pass through the sector's dark portions, missing center.
+        const hereOrigin = this.sectorOrigins[fromSector] ?? [0, 0, 0];
+        const rel = new THREE.Vector3(
+          this.player.position.x - hereOrigin[0],
+          this.player.position.y - hereOrigin[1],
+          this.player.position.z - hereOrigin[2],
+        );
+        const dirVec3 = new THREE.Vector3(dir[0], dir[1], dir[2]);
+        const lateral = rel.clone().addScaledVector(dirVec3, -rel.dot(dirVec3));
+        if (lateral.length() > 260) lateral.setLength(260);
+        const entry: [number, number, number] = [
+          dest[0] - dir[0] * 190 + lateral.x,
+          dest[1] - dir[1] * 190 + lateral.y,
+          dest[2] - dir[2] * 190 + lateral.z,
+        ];
         if (this.multiplayer.connected) {
-          this.multiplayer.sectorTransition(target, dir, dest);
-          // Optimistic local placement; server confirms same spot.
-          this.player.position = {
-            x: dest[0] - dir[0] * 190,
-            y: dest[1] - dir[1] * 190,
-            z: dest[2] - dir[2] * 190,
-          };
+          this.multiplayer.sectorTransition(target, dir, dest, entry);
+          this.player.position = { x: entry[0], y: entry[1], z: entry[2] };
         } else {
-          this.player.position = {
-            x: dest[0] - dir[0] * 190,
-            y: dest[1] - dir[1] * 190,
-            z: dest[2] - dir[2] * 190,
-          };
+          this.player.position = { x: entry[0], y: entry[1], z: entry[2] };
           const speed = Math.max(4, Math.hypot(
             this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
           ));

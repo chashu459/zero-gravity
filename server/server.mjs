@@ -523,11 +523,14 @@ wss.on('connection', (ws) => {
           }
           const dest = sectorOrigins.get(target) ?? sectorOrigin(target);
           // Appear in the distance, flying in — not on top of it.
-          player.state.position = {
-            x: dest[0] - d[0] * 190,
-            y: dest[1] - d[1] * 190,
-            z: dest[2] - d[2] * 190,
-          };
+          const entry = Array.isArray(message.entry) ? message.entry : null;
+          player.state.position = entry
+            ? { x: entry[0], y: entry[1], z: entry[2] }
+            : {
+                x: dest[0] - d[0] * 190,
+                y: dest[1] - d[1] * 190,
+                z: dest[2] - d[2] * 190,
+              };
           const speed = Math.max(4, Math.hypot(
             player.state.velocity.x, player.state.velocity.y, player.state.velocity.z,
           ));
