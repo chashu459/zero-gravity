@@ -65,23 +65,21 @@ export class TimeTrial {
     const route = ROUTE_DESIGN.map(
       (point) => new THREE.Vector3(point[0] * 1.4, point[1] * 1.4, point[2] * 1.4),
     );
-    for (let i = 0; i < route.length - 1; i++) {
-      const from = route[i] as THREE.Vector3;
-      const to = route[i + 1] as THREE.Vector3;
-      const leg = ROUTE_CHECKPOINT_INDEX.findIndex((index) => index > i) - 1;
-      const length = from.distanceTo(to);
-      const steps = Math.max(1, Math.floor(length / 2.4));
-      for (let step = 0; step < steps; step++) {
-        this.arrowData.push({
-          position: from.clone().lerp(to, (step + 0.5) / steps),
-          direction: to.clone().sub(from).normalize(),
-          leg: Math.max(0, leg),
-        });
-      }
+    const curve = new THREE.CatmullRomCurve3(route, false, 'catmullrom', 0.1);
+    const arrowCount = Math.floor(curve.getLength() / 2.2);
+    for (let i = 0; i < arrowCount; i++) {
+      const u = (i + 0.5) / arrowCount;
+      const routeIndex = curve.getUtoTmapping(u) * (route.length - 1);
+      const leg = ROUTE_CHECKPOINT_INDEX.findIndex((index) => index > routeIndex) - 1;
+      this.arrowData.push({
+        position: curve.getPointAt(u),
+        direction: curve.getTangentAt(u).normalize(),
+        leg: Math.max(0, leg),
+      });
     }
-    const geometry = new THREE.ConeGeometry(0.22, 0.6, 4);
+    const geometry = new THREE.ConeGeometry(0.16, 0.55, 4);
     geometry.rotateX(Math.PI / 2);
-    geometry.scale(1, 0.45, 1);
+    geometry.scale(1, 0.3, 1);
     this.arrows = new THREE.InstancedMesh(
       geometry,
       new THREE.MeshBasicMaterial({}),
