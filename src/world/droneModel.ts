@@ -11,71 +11,117 @@ import * as THREE from 'three';
 
 export function createDroneModel(color: number, name: string): THREE.Group {
   const group = new THREE.Group();
-
-  const body = new THREE.Mesh(
-    new THREE.SphereGeometry(0.35, 28, 20),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.35 }),
-  );
-  group.add(body);
-
-  // Camera lens: dark cylinder + glass disc pointing -Z (looking dir).
-  const lensBarrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13, 0.16, 0.16, 20),
-    new THREE.MeshStandardMaterial({ color: 0x1a2027, roughness: 0.4, metalness: 0.6 }),
-  );
-  lensBarrel.rotation.x = Math.PI / 2;
-  lensBarrel.position.z = -0.36;
-  group.add(lensBarrel);
-  const lensGlass = new THREE.Mesh(
-    new THREE.CircleGeometry(0.1, 20),
-    new THREE.MeshBasicMaterial({ color: 0x7fd8ff }),
-  );
-  lensGlass.position.z = -0.445;
-  lensGlass.rotation.y = Math.PI;
-  group.add(lensGlass);
-
-  // Thruster nozzles: back (+Z) main, plus four side pods.
-  const nozzleMaterial = new THREE.MeshStandardMaterial({
-    color: 0x39424d,
-    roughness: 0.5,
-    metalness: 0.7,
+  const shell = new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.55 });
+  const darkMetal = new THREE.MeshStandardMaterial({
+    color: 0x232b34, roughness: 0.42, metalness: 0.75,
   });
-  const addNozzle = (x: number, y: number, z: number, rx: number, rz: number) => {
-    const nozzle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.075, 0.14, 12),
-      nozzleMaterial,
+  const accent = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x9fe8ff });
+
+  // Core body with segmented shell panels (gaps read as panel lines).
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.3, 28, 20), darkMetal);
+  group.add(core);
+  for (let i = 0; i < 6; i++) {
+    const panel = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 12, 14, (i * Math.PI) / 3 + 0.05, Math.PI / 3 - 0.1, 0.35, Math.PI - 0.7),
+      shell,
     );
-    nozzle.position.set(x, y, z);
-    nozzle.rotation.set(rx, 0, rz);
-    group.add(nozzle);
+    group.add(panel);
+  }
+  const capTop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 24, 8, 0, Math.PI * 2, 0, 0.38), shell,
+  );
+  const capBottom = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 24, 8, 0, Math.PI * 2, Math.PI - 0.38, 0.38), shell,
+  );
+  group.add(capTop, capBottom);
+
+  // Gimbal rings around the body, slightly tilted for character.
+  const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.028, 10, 48), darkMetal);
+  ringOuter.rotation.set(Math.PI / 2.35, 0.25, 0);
+  const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.01, 8, 48), glow);
+  ringGlow.rotation.copy(ringOuter.rotation);
+  const ringInner = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.018, 8, 44), shell);
+  ringInner.rotation.set(0.4, Math.PI / 2.2, 0.3);
+  group.add(ringOuter, ringGlow, ringInner);
+  // Ring pivot knobs.
+  for (const side of [-1, 1]) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), darkMetal);
+    knob.position.set(side * 0.44, 0.12, 0);
+    group.add(knob);
+  }
+
+  // Eye: housing, iris, pupil, glint — facing -Z (looking direction).
+  const eyeHousing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.2, 0.18, 24), darkMetal,
+  );
+  eyeHousing.rotation.x = Math.PI / 2;
+  eyeHousing.position.z = -0.34;
+  const iris = new THREE.Mesh(new THREE.CircleGeometry(0.125, 24), glow);
+  iris.position.z = -0.435;
+  iris.rotation.y = Math.PI;
+  const pupil = new THREE.Mesh(
+    new THREE.CircleGeometry(0.055, 20),
+    new THREE.MeshBasicMaterial({ color: 0x06121c }),
+  );
+  pupil.position.z = -0.44;
+  pupil.rotation.y = Math.PI;
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(0.022, 12), accent);
+  glint.position.set(0.045, 0.05, -0.445);
+  glint.rotation.y = Math.PI;
+  const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 8, 32), shell);
+  eyeRing.position.z = -0.42;
+  group.add(eyeHousing, iris, pupil, glint, eyeRing);
+
+  // Thruster pods: tapered nozzles with glow discs, back + four sides.
+  const addPod = (x: number, y: number, z: number, rx: number, rz: number) => {
+    const pod = new THREE.Group();
+    const nozzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.095, 0.18, 14), darkMetal,
+    );
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.016, 8, 20), shell);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.09;
+    const flame = new THREE.Mesh(new THREE.CircleGeometry(0.062, 16), glow);
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = -0.095;
+    pod.add(nozzle, rim, flame);
+    pod.position.set(x, y, z);
+    pod.rotation.set(rx, 0, rz);
+    group.add(pod);
   };
-  addNozzle(0, 0, 0.38, Math.PI / 2, 0);
-  addNozzle(0.36, 0, 0, 0, -Math.PI / 2);
-  addNozzle(-0.36, 0, 0, 0, Math.PI / 2);
-  addNozzle(0, 0.36, 0, 0, 0);
-  addNozzle(0, -0.36, 0, Math.PI, 0);
+  addPod(0, 0, 0.4, -Math.PI / 2, 0);
+  addPod(0.4, 0, 0, 0, Math.PI / 2);
+  addPod(-0.4, 0, 0, 0, -Math.PI / 2);
+  addPod(0, 0.4, 0, 0, 0);
+  addPod(0, -0.4, 0, Math.PI, 0);
 
-  // Accent equator ring (in the XZ plane, so head direction reads too).
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.355, 0.022, 8, 40),
-    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  // Antenna with glowing tip + small fins toward the back.
+  const antenna = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), darkMetal,
   );
-  ring.rotation.x = Math.PI / 2;
-  group.add(ring);
+  antenna.position.set(0.16, 0.48, 0.1);
+  antenna.rotation.z = -0.35;
+  const antennaTip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), glow);
+  antennaTip.position.set(0.22, 0.64, 0.1);
+  group.add(antenna, antennaTip);
+  for (const side of [-1, 1]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.3), shell);
+    fin.position.set(side * 0.34, -0.08, 0.22);
+    fin.rotation.set(0.3, side * 0.5, side * 0.4);
+    group.add(fin);
+  }
 
-  // Head marker: small white dome light toward local +Y.
-  const headLight = new THREE.Mesh(
-    new THREE.SphereGeometry(0.05, 12, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffffff }),
-  );
-  headLight.position.y = 0.35;
-  group.add(headLight);
+  // Head dome light + belly light so orientation reads from any side.
+  const headLight = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), accent);
+  headLight.position.y = 0.36;
+  const bellyLight = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), glow);
+  bellyLight.position.y = -0.36;
+  group.add(headLight, bellyLight);
 
   group.add(createNameSprite(name, color));
-  // In-view highlight ring (billboarded + pulsed by the app, hidden
-  // when the friend is out of view and the edge arrow takes over).
   const highlight = new THREE.Mesh(
-    new THREE.RingGeometry(0.52, 0.6, 40),
+    new THREE.RingGeometry(0.62, 0.7, 40),
     new THREE.MeshBasicMaterial({
       color,
       transparent: true,
