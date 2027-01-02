@@ -367,6 +367,16 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.frameGate(vec3(dx, dy + 7, dz), 2, 8, 0xffd54f);
   b.box(vec3(dx + 20, dy - 8, dz + 6), vec3(8, 6, 8), STRUCTURE_COLOR);
 
+  // Sector 2 (reached via drift transition): module cluster.
+  const sx = 430, sy = -80, sz = 260;
+  b.box(vec3(sx, sy, sz), vec3(16, 12, 16), STRUCTURE_COLOR);
+  b.box(vec3(sx + 18, sy + 6, sz - 10), vec3(8, 8, 8), STRUCTURE_COLOR);
+  b.box(vec3(sx - 16, sy - 8, sz + 12), vec3(10, 6, 10), STRUCTURE_COLOR);
+  b.sphere(vec3(sx + 10, sy - 12, sz + 14), 3.4, STRUCTURE_COLOR, DIRECTIONS.px.accent, 'bouncy');
+  b.frameGate(vec3(sx, sy + 12, sz), 1, 9, DIRECTIONS.py.accent);
+  b.box(vec3(sx, sy + 22, sz), vec3(1.2, 20, 1.2), STRUCTURE_COLOR);
+  b.box(vec3(sx - 24, sy + 10, sz - 16), vec3(6, 16, 6), STRUCTURE_COLOR);
+
   b.finalize();
   b.group.scale.setScalar(SHIP_SCALE);
   return { group: b.group, colliders: b.colliders.map(scaleCollider) };
@@ -466,6 +476,9 @@ export function buildScene(): BuiltScene {
   const derelictLight = new THREE.PointLight(0xffd54f, 1200, 220, 1.5);
   derelictLight.position.set(-252, 84, -224);
   scene.add(derelictLight);
+  const sectorLight = new THREE.PointLight(0x9fd8ff, 1400, 260, 1.5);
+  sectorLight.position.set(602, -80, 364);
+  scene.add(sectorLight);
 
   // Artificial gravity node: glowing core + counter-rotating rings.
   const gravityNodeGroup = new THREE.Group();

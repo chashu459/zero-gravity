@@ -144,6 +144,9 @@ export class App {
   private spawnName: string | null = null;
   private spawnPoint: { x: number; y: number; z: number } | null = null;
   private wreck: THREE.Group | null = null;
+  private beacon: THREE.Group | null = null;
+  private beaconPos: THREE.Vector3 | null = null;
+  private transitionStarted = 0;
   private debris: Array<{
     mesh: THREE.Mesh;
     velocity: THREE.Vector3;
@@ -1147,6 +1150,78 @@ export class App {
     const driftDist = Math.hypot(
       this.player.position.x, this.player.position.y, this.player.position.z,
     );
+    // Drift transition: far from everything, a flashing light appears
+    // ahead — whichever way you went. Reach it and space changes.
+    if (driftDist > 280 && !this.beaconPos && !this.dead) {
+      const vel = new THREE.Vector3(
+        this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
+      );
+      const ahead = vel.lengthSq() > 0.5
+        ? vel.normalize()
+        : new THREE.Vector3(0, 0, -1).applyQuaternion(
+            new THREE.Quaternion(
+              this.player.orientation.x, this.player.orientation.y,
+              this.player.orientation.z, this.player.orientation.w,
+            ),
+          );
+      this.beaconPos = new THREE.Vector3(
+        this.player.position.x, this.player.position.y, this.player.position.z,
+      ).addScaledVector(ahead, 130);
+      if (!this.beacon) {
+        this.beacon = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(1.1, 16, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        );
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(3.2, 16, 12),
+          new THREE.MeshBasicMaterial({
+            color: 0x9fd8ff, transparent: true, opacity: 0.35,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+          }),
+        );
+        const light = new THREE.PointLight(0xbfe3ff, 800, 160, 1.4);
+        this.beacon.add(core, halo, light);
+        this.scene.add(this.beacon);
+      }
+      this.beacon.position.copy(this.beaconPos);
+      this.beacon.visible = true;
+      this.gameHud.addChat('Ship', 0x9fd8ff, 'A light is flashing in the distance…', true);
+    }
+    if (this.beacon && this.beaconPos) {
+      const flash = 0.5 + 0.5 * Math.sin(performance.now() / 280);
+      this.beacon.scale.setScalar(0.7 + flash * 0.7);
+      const distToBeacon = this.beaconPos.distanceTo(new THREE.Vector3(
+        this.player.position.x, this.player.position.y, this.player.position.z,
+      ));
+      if (distToBeacon < 24 && this.transitionStarted === 0) {
+        this.transitionStarted = performance.now();
+        let overlay = document.querySelector('#transition-overlay') as HTMLDivElement | null;
+        if (!overlay) {
+          overlay = document.createElement('div');
+          overlay.id = 'transition-overlay';
+          document.body.appendChild(overlay);
+        }
+        overlay.style.opacity = '1';
+      }
+      if (this.transitionStarted > 0 && performance.now() - this.transitionStarted > 950) {
+        this.transitionStarted = 0;
+        this.beaconPos = null;
+        this.beacon.visible = false;
+        const overlay = document.querySelector('#transition-overlay') as HTMLDivElement | null;
+        if (overlay) overlay.style.opacity = '0';
+        if (this.multiplayer.connected) {
+          this.multiplayer.sectorTransition();
+        } else {
+          this.player.position = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
+          this.player.velocity = { x: 2, y: 0, z: 0 };
+          this.spawnName = 'Sector 2';
+          this.spawnPoint = { ...this.player.position };
+          this.gameHud.setSpawn('Sector 2');
+          this.gameHud.addChat('Ship', 0x9fd8ff, 'The ship is gone. Somewhere else now.', true);
+        }
+      }
+    }
     this.gameHud.setPrompt(
       driftDist > 430
         ? '⚠ Signal weak — drifting too far from the ship (R to respawn)'
@@ -1301,6 +1376,16 @@ export class App {
                   y: this.timeTrial.nextCheckpoint()?.position[1] ?? 0,
                   z: this.timeTrial.nextCheckpoint()?.position[2] ?? 0,
                 },
+              },
+            ]
+          : []),
+        ...(this.beaconPos
+          ? [
+              {
+                id: -4,
+                name: '✦ flashing light',
+                color: 0xffffff,
+                position: { x: this.beaconPos.x, y: this.beaconPos.y, z: this.beaconPos.z },
               },
             ]
           : []),

@@ -753,3 +753,5 @@ kbd {
 #death-banner.hidden { display: none; }
 
 #spawn-status { position: fixed; left: 14px; bottom: 64px; color: #bfe3ff; font-size: 13px; text-shadow: 0 1px 6px #000; pointer-events: none; opacity: 0.9; }
+
+#transition-overlay { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.9s ease; z-index: 50; }

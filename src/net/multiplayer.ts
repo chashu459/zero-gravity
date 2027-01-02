@@ -222,6 +222,10 @@ export class MultiplayerClient {
     this.send({ type: 'config', config });
   }
 
+  sectorTransition(): void {
+    this.send({ type: 'sectorTransition' });
+  }
+
   setSpawn(id: string): void {
     this.send({ type: 'setSpawn', id });
   }

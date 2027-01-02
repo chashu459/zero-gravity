@@ -479,6 +479,19 @@ wss.on('connection', (ws) => {
         player.config = sanitizeConfig(message.config);
         break;
       }
+      case 'sectorTransition': {
+        const pos = player.state.position;
+        if (Math.hypot(pos.x, pos.y, pos.z) > 250 && !player.dead) {
+          player.state.position = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
+          player.state.velocity = { x: 2, y: 0, z: 0 };
+          player.state.gravityVelocity = { x: 0, y: 0, z: 0 };
+          player.spawnPoint = { x: 414 * 1.4, y: -80 * 1.4, z: 260 * 1.4 };
+          player.spawnName = 'Sector 2';
+          send(player, { type: 'checkpointSet', name: 'Sector 2' });
+          broadcast({ type: 'chat', from: 'Ship', color: 0x9fd8ff, text: `${player.name} drifted into a new sector`, system: true });
+        }
+        break;
+      }
       case 'setSpawn': {
         const checkpoint = SPAWN_CHECKPOINTS.find((c) => c.id === message.id);
         if (checkpoint && !player.dead) {
