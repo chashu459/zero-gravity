@@ -16,6 +16,8 @@ export const TRIAL_CHECKPOINTS: Array<{ name: string; position: [number, number,
 export class TimeTrial {
   readonly group = new THREE.Group();
   private readonly rings: THREE.Mesh[] = [];
+  private pathPoints: THREE.Points | null = null;
+  private pathSegmentOf: number[] = [];
   /** -1 idle, otherwise index of next checkpoint to hit (1..len-1 while running). */
   nextIndex = -1;
   private startTime = 0;
@@ -40,6 +42,35 @@ export class TimeTrial {
       this.rings.push(ring);
       this.group.add(ring);
     });
+    // Dotted path tracing the rings in order.
+    const positions: number[] = [];
+    for (let i = 0; i < TRIAL_CHECKPOINTS.length - 1; i++) {
+      const from = new THREE.Vector3(...(TRIAL_CHECKPOINTS[i]?.position ?? [0, 0, 0]));
+      const to = new THREE.Vector3(...(TRIAL_CHECKPOINTS[i + 1]?.position ?? [0, 0, 0]));
+      const steps = Math.max(2, Math.floor(from.distanceTo(to) / 1.4));
+      for (let step = 1; step < steps; step++) {
+        const point = from.clone().lerp(to, step / steps);
+        positions.push(point.x, point.y, point.z);
+        this.pathSegmentOf.push(i);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(new Array(positions.length).fill(0.4), 3),
+    );
+    this.pathPoints = new THREE.Points(
+      geometry,
+      new THREE.PointsMaterial({
+        size: 0.22,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      }),
+    );
+    this.group.add(this.pathPoints);
   }
 
   get running(): boolean {
@@ -62,6 +93,23 @@ export class TimeTrial {
       ring.scale.setScalar(scale);
       ring.rotation.z += active ? 0.01 : 0.002;
     });
+
+    if (this.pathPoints) {
+      const colors = this.pathPoints.geometry.getAttribute('color');
+      const pulse = 0.75 + 0.45 * Math.sin(now / 160);
+      for (let i = 0; i < this.pathSegmentOf.length; i++) {
+        const segment = this.pathSegmentOf[i] ?? 0;
+        let r = 0.25, g = 0.22, b = 0.1;
+        if (this.running && segment === this.nextIndex - 1) {
+          r = pulse; g = pulse * 0.8; b = pulse * 0.25;
+        } else if (this.running && segment >= this.nextIndex) {
+          r = 0.55; g = 0.45; b = 0.15;
+        }
+        colors.setXYZ(i, r, g, b);
+      }
+      colors.needsUpdate = true;
+      (this.pathPoints.material as THREE.PointsMaterial).opacity = this.running ? 0.9 : 0.35;
+    }
 
     const target = TRIAL_CHECKPOINTS[targetIndex];
     if (!target) return null;
