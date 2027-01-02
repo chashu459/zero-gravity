@@ -1084,8 +1084,13 @@ export class App {
         }
       }
     }
+    const driftDist = Math.hypot(
+      this.player.position.x, this.player.position.y, this.player.position.z,
+    );
     this.gameHud.setPrompt(
-      this.nearCheckpoint && !this.heldSalvage && !this.heldDrone
+      driftDist > 190
+        ? '⚠ Signal weak — drifting too far from the ship (R to respawn)'
+        : this.nearCheckpoint && !this.heldSalvage && !this.heldDrone
         ? this.nearCheckpoint.name === this.spawnName
           ? `✓ Spawn checkpoint: ${this.nearCheckpoint.name} (active — you respawn here)`
           : `F — set spawn to ${this.nearCheckpoint.name} checkpoint`

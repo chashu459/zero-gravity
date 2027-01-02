@@ -197,6 +197,10 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
     .doorBlock(1, -8, [2, 5], [22, 25], 'ny')
     .carve([2, -14, 28], [5, -11, 36])
     .carve([0, -16, 36], [8, -8, 44])
+    // Exterior airlock: bore out of the airlock's west wall, opening
+    // to space (door faces removed on the outer end).
+    .carve([-20, 0, -34], [-16, 3, -31])
+    .doorBlock(0, -20, [0, 3], [-34, -31], 'nx')
     // Hazard + dark wall typing for whole regions.
     .surfaceRegion([0, -8, 48], [12, 4, 72], 'hazard')
     .surfaceRegion([-30, -5, 20], [-6, -2, 43], 'dark')
@@ -339,6 +343,18 @@ export function buildShipEnvironment(visuals = true): TestEnvironment {
   b.frameGate(vec3(29, -3, 26), 1, 5, DIRECTIONS.pz.accent);
   b.box(vec3(4, -12, 40), vec3(1, 8, 1), STRUCTURE_COLOR);
 
+  // ---- Exterior: floating modules around the hull ----
+  b.box(vec3(-34, 6, -40), vec3(10, 8, 10), STRUCTURE_COLOR);
+  b.box(vec3(-34, 6, -40), vec3(12, 1, 1), DIRECTIONS.nx.accent, { accent: true, solid: false });
+  b.frameGate(vec3(-28, 2, -32), 0, 7, DIRECTIONS.nx.accent);
+  b.sphere(vec3(-40, -6, -24), 3, STRUCTURE_COLOR, DIRECTIONS.nz.accent, 'bouncy');
+  b.box(vec3(-26, 14, -48), vec3(1.2, 18, 1.2), STRUCTURE_COLOR);
+  b.box(vec3(-26, 20, -48), vec3(8, 1, 1), STRUCTURE_COLOR);
+  b.box(vec3(-48, 2, -44), vec3(6, 14, 6), STRUCTURE_COLOR);
+  b.frameGate(vec3(-42, 10, -36), 1, 6, DIRECTIONS.py.accent);
+  b.sphere(vec3(-30, -12, -44), 2, STRUCTURE_COLOR, DIRECTIONS.ny.accent);
+  b.box(vec3(-20, -16, -30), vec3(14, 1, 1), STRUCTURE_COLOR);
+
   b.finalize();
   b.group.scale.setScalar(SHIP_SCALE);
   return { group: b.group, colliders: b.colliders.map(scaleCollider) };
@@ -413,6 +429,28 @@ export function buildScene(): BuiltScene {
     }),
   );
   scene.add(dust);
+
+  // Stars: far shell of points, visible outside (and through the airlock).
+  const starCount = 1600;
+  const starPositions = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = rand() * Math.PI * 2;
+    const phi = Math.acos(2 * rand() - 1);
+    const radius = 420;
+    starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    starPositions[i * 3 + 1] = radius * Math.cos(phi);
+    starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+  }
+  const starGeometry = new THREE.BufferGeometry();
+  starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const stars = new THREE.Points(
+    starGeometry,
+    new THREE.PointsMaterial({ color: 0xdfeaff, size: 1.6, sizeAttenuation: false }),
+  );
+  scene.add(stars);
+  const exteriorLight = new THREE.PointLight(0xcfe4ff, 900, 160, 1.6);
+  exteriorLight.position.set(-50, 30, -60);
+  scene.add(exteriorLight);
 
   // Artificial gravity node: glowing core + counter-rotating rings.
   const gravityNodeGroup = new THREE.Group();

@@ -147,3 +147,9 @@ Three-free and unit-tested (44 tests).
 3. Possible next features (only if he asks): client prediction, remote-drone
    arms reaching toward towed item, reactive music (gravity/stun/complete),
    salvage-detonation or other objectives, more ship.
+
+## Ideas parked 2027-01-02 (Chashu)
+- Dark hallways grid reads as 田 from above — leave as is, maybe play with kanji-shaped tunnels later (空 suggested).
+- Flying outside the ship is fun: exterior flight could become part of the game.
+- Larger structure: fly around it, infiltrate, get out (heist loop). Or a different world flying around buildings.
+- Patrolling drones as guards (infiltration obstacles).
