@@ -190,6 +190,7 @@ export class App {
   private shipLostAt = 0;
   private signalVisible = false;
   private faintLight: THREE.Group | null = null;
+  private buoyCooldownUntil = 0;
   private debris: Array<{
     mesh: THREE.Mesh;
     velocity: THREE.Vector3;
@@ -1412,7 +1413,7 @@ export class App {
       this.faintLight.scale.setScalar(pulse);
     }
     // Drift transition: far from the sector, a signal buoy appears ahead.
-    if (driftDist > 430 && !this.beaconPos && !this.dead) {
+    if (driftDist > 430 && !this.beaconPos && !this.dead && performance.now() > this.buoyCooldownUntil) {
       const vel = new THREE.Vector3(
         this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
       );
@@ -1483,7 +1484,11 @@ export class App {
       const distToBeacon = this.beaconPos.distanceTo(new THREE.Vector3(
         this.player.position.x, this.player.position.y, this.player.position.z,
       ));
-      if (distToBeacon < 26) {
+      if (distToBeacon > 220) {
+        this.beacon.visible = false;
+        this.beaconPos = null;
+      }
+      if (distToBeacon < 26 && performance.now() > this.buoyCooldownUntil) {
         // Resolve target by angle: a known exit within ~35 degrees
         // returns there; off-angle branches to a new sector.
         const vel = new THREE.Vector3(
@@ -1546,7 +1551,6 @@ export class App {
           `dir (${dir.map((v) => v.toFixed(2)).join(', ')}) ` +
           `${known ? 'known exit' : 'new sector'} (${this.multiplayer.connected ? 'online' : 'offline'})`;
         this.beaconPos = null;
-        this.beacon.visible = false;
         this.entryDir = dir;
         const fromSector = this.sector;
         this.buildSector(target);
@@ -1576,6 +1580,18 @@ export class App {
             this.player.velocity.x, this.player.velocity.y, this.player.velocity.z,
           ));
           this.player.velocity = { x: dir[0] * speed, y: dir[1] * speed, z: dir[2] * speed };
+        }
+        // Buoy persists through the swap at the same relative spot,
+        // then drifts behind you — no vanishing tell.
+        if (this.beacon) {
+          this.beacon.position.set(
+            entry[0] + dir[0] * 26,
+            entry[1] + dir[1] * 26,
+            entry[2] + dir[2] * 26,
+          );
+          this.beacon.visible = true;
+          this.beaconPos = this.beacon.position.clone();
+          this.buoyCooldownUntil = performance.now() + 20000;
         }
         if (target > 0 && this.sectorCheckpoint) {
           this.spawnName = this.sectorCheckpoint.name;
