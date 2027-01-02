@@ -144,6 +144,11 @@ export class App {
   private spawnName: string | null = null;
   private spawnPoint: { x: number; y: number; z: number } | null = null;
   private wreck: THREE.Group | null = null;
+  private debris: Array<{
+    mesh: THREE.Mesh;
+    velocity: THREE.Vector3;
+    spin: THREE.Vector3;
+  }> = [];
   private ownColor = 0x9fd8ff;
   private spraying = false;
   private sprayCooldown = 0;
@@ -212,6 +217,7 @@ export class App {
       onResetPlayer: () => {
         this.dead = false;
         if (this.wreck) this.wreck.visible = false;
+        this.clearDebris();
         document.querySelector('#death-banner')?.classList.add('hidden');
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
         else {
@@ -256,6 +262,7 @@ export class App {
       onResetPlayer: () => {
         this.dead = false;
         if (this.wreck) this.wreck.visible = false;
+        this.clearDebris();
         document.querySelector('#death-banner')?.classList.add('hidden');
         if (this.multiplayer.connected) this.multiplayer.resetPlayer();
         else {
@@ -417,6 +424,7 @@ export class App {
           this.scene.add(this.wreck);
         }
         this.wreck.visible = true;
+        this.spawnDebris();
       },
       onStunned: (seconds) => {
         this.stunnedUntil = performance.now() + seconds * 1000;
@@ -838,6 +846,50 @@ export class App {
     this.hud.refreshControls(this.bindings);
   }
 
+  private spawnDebris(): void {
+    this.clearDebris();
+    const center = new THREE.Vector3(
+      this.player.position.x, this.player.position.y, this.player.position.z,
+    );
+    for (let i = 0; i < 10; i++) {
+      const size = 0.08 + Math.random() * 0.22;
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(size, size * 0.6, size * 1.4),
+        new THREE.MeshStandardMaterial({
+          color: i % 3 === 0 ? this.ownColor : 0x8d99a6,
+          roughness: 0.6,
+          metalness: 0.4,
+          emissive: i % 4 === 0 ? 0xff6d00 : 0x000000,
+          emissiveIntensity: 0.7,
+        }),
+      );
+      mesh.position.copy(center);
+      this.scene.add(mesh);
+      this.debris.push({
+        mesh,
+        velocity: new THREE.Vector3(
+          (Math.random() - 0.5) * 3.2,
+          (Math.random() - 0.5) * 3.2,
+          (Math.random() - 0.5) * 3.2,
+        ).add(new THREE.Vector3(
+          this.player.velocity.x * 0.4,
+          this.player.velocity.y * 0.4,
+          this.player.velocity.z * 0.4,
+        )),
+        spin: new THREE.Vector3(
+          (Math.random() - 0.5) * 6,
+          (Math.random() - 0.5) * 6,
+          (Math.random() - 0.5) * 6,
+        ),
+      });
+    }
+  }
+
+  private clearDebris(): void {
+    for (const piece of this.debris) this.scene.remove(piece.mesh);
+    this.debris = [];
+  }
+
   private gravityNode(): GravityNode {
     const [x = 0, y = 0, z = 0] = worldData.gravityNode.position;
     return {
@@ -969,6 +1021,7 @@ export class App {
           this.scene.add(this.wreck);
         }
         this.wreck.visible = true;
+        this.spawnDebris();
       }
     }
 
@@ -1030,6 +1083,13 @@ export class App {
       }
     }
     this.salvageObjects.update(frameDt);
+    for (const piece of this.debris) {
+      piece.velocity.multiplyScalar(Math.exp(-0.25 * frameDt));
+      piece.mesh.position.addScaledVector(piece.velocity, frameDt);
+      piece.mesh.rotation.x += piece.spin.x * frameDt;
+      piece.mesh.rotation.y += piece.spin.y * frameDt;
+      piece.mesh.rotation.z += piece.spin.z * frameDt;
+    }
     this.updateTractorBeams();
     this.updateDroneHighlights();
     // Smoke trails for every drone, local included.
